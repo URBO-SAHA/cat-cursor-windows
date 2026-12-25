@@ -31,7 +31,7 @@ sealed unsafe class Renderer
     public static Renderer Shared { get { lock (gate) return shared ?? (shared = new Renderer()); } }
     public bool Software { get; private set; }
 
-    IntPtr dev, ctx, vs, ps, cbU, cbP;
+    IntPtr dev, ctx, vs, ps, cbU, cbP, sparkVs, sparkPs, cbS, blend;
     sealed class Target { public int w, h; public IntPtr tex, rtv, staging; public long used; }
     readonly List<Target> targets = new List<Target>(); long clock;
 
@@ -54,23 +54,31 @@ sealed unsafe class Renderer
         int hr = D3D11CreateDevice(IntPtr.Zero, 1, IntPtr.Zero, 0x20, IntPtr.Zero, 0, 7, out dev, out _, out ctx);
         Software = hr < 0;
         if (hr < 0) Ok(D3D11CreateDevice(IntPtr.Zero, 5, IntPtr.Zero, 0x20, IntPtr.Zero, 0, 7, out dev, out _, out ctx), "Starting Direct3D 11");
-        IntPtr a = Compile("vs", "vs_4_0"), b = Compile("fs", "ps_4_0"), s;
-        Ok(((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, IntPtr, IntPtr, IntPtr*, int>)Fn(dev, 12))(dev, Ptr(a), Size(a), IntPtr.Zero, &s), "Vertex shader"); vs = s;
-        Ok(((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, IntPtr, IntPtr, IntPtr*, int>)Fn(dev, 15))(dev, Ptr(b), Size(b), IntPtr.Zero, &s), "Pixel shader"); ps = s;
+        Shaders("cat.hlsl", out vs, out ps); Shaders("sparks.hlsl", out sparkVs, out sparkPs);
+        cbU = Buffer(sizeof(Uniforms)); cbP = Buffer(sizeof(Prim) * 100); cbS = Buffer(sizeof(V4) + sizeof(Spark) * Batch);
+        // Sparks are laid over each other: new colour + old colour * (1 - alpha)
+        int* d = stackalloc int[66]; for (int i = 0; i < 66; i++) d[i] = 0;
+        d[2] = 1; d[3] = 2; d[4] = 6; d[5] = 1; d[6] = 2; d[7] = 6; d[8] = 1; d[9] = 15; IntPtr p;
+        Ok(((delegate* unmanaged[Stdcall]<IntPtr, int*, IntPtr*, int>)Fn(dev, 20))(dev, d, &p), "Blending"); blend = p;
+    }
+    void Shaders(string file, out IntPtr v, out IntPtr p)
+    {
+        IntPtr a = Compile(file, "vs", "vs_4_0"), b = Compile(file, "fs", "ps_4_0"), s;
+        Ok(((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, IntPtr, IntPtr, IntPtr*, int>)Fn(dev, 12))(dev, Ptr(a), Size(a), IntPtr.Zero, &s), "Vertex shader"); v = s;
+        Ok(((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, IntPtr, IntPtr, IntPtr*, int>)Fn(dev, 15))(dev, Ptr(b), Size(b), IntPtr.Zero, &s), "Pixel shader"); p = s;
         Release(ref a); Release(ref b);
-        cbU = Buffer(sizeof(Uniforms)); cbP = Buffer(sizeof(Prim) * 100);
     }
     void Reset()        // the graphics driver was updated or crashed: start over
     {
         foreach (var t in targets) Free(t);
-        targets.Clear(); Release(ref cbU); Release(ref cbP); Release(ref vs); Release(ref ps); Release(ref ctx); Release(ref dev); Create();
+        targets.Clear(); Release(ref cbU); Release(ref cbP); Release(ref cbS); Release(ref blend); Release(ref sparkVs); Release(ref sparkPs); Release(ref vs); Release(ref ps); Release(ref ctx); Release(ref dev); Create();
     }
     static IntPtr Ptr(IntPtr blob) => ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr>)Fn(blob, 3))(blob);
     static IntPtr Size(IntPtr blob) => ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr>)Fn(blob, 4))(blob);
-    static IntPtr Compile(string entry, string target)
+    static IntPtr Compile(string file, string entry, string target)
     {
-        byte[] src; using (var r = Assembly.GetExecutingAssembly().GetManifestResourceStream("cat.hlsl")) using (var m = new MemoryStream()) { r.CopyTo(m); src = m.ToArray(); }
-        int hr = D3DCompile(src, (IntPtr)src.Length, "cat.hlsl", IntPtr.Zero, IntPtr.Zero, entry, target, 1 << 15, 0, out var code, out var err);
+        byte[] src; using (var r = Assembly.GetExecutingAssembly().GetManifestResourceStream(file)) using (var m = new MemoryStream()) { r.CopyTo(m); src = m.ToArray(); }
+        int hr = D3DCompile(src, (IntPtr)src.Length, file, IntPtr.Zero, IntPtr.Zero, entry, target, 1 << 15, 0, out var code, out var err);
         if (hr < 0) throw new InvalidOperationException("Shader: " + (err == IntPtr.Zero ? hr.ToString("X8") : Marshal.PtrToStringAnsi(Ptr(err))));
         Release(ref err); return code;
     }
@@ -129,9 +137,50 @@ sealed unsafe class Renderer
         ((delegate* unmanaged[Stdcall]<IntPtr, uint, uint, IntPtr*, void>)Fn(ctx, 16))(ctx, 0, 2, cbs);
         ((delegate* unmanaged[Stdcall]<IntPtr, uint, uint, void>)Fn(ctx, 13))(ctx, 3, 0);
         ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, IntPtr, void>)Fn(ctx, 47))(ctx, t.staging, t.tex);
+        return Fetch(t, to, to.w, to.h);
+    }
+
+    const int Batch = 1024; readonly Spark[] room = new Spark[Batch];
+    /// Fills the top left w x h pixels of the surface with sparks. (x, y) is the bottom left corner of the part of the world that is shown, wide x high its size.
+    public void Draw(List<Spark> l, Surface to, int w, int h, double x, double y, double wide, double high)
+    {
+        lock (this)
+        {
+            var view = new V4((float)x, (float)y, (float)wide, (float)high);
+            if (!Try(l, to, w, h, view)) { Reset(); if (!Try(l, to, w, h, view)) throw new InvalidOperationException("The graphics driver stopped responding"); }
+        }
+    }
+    bool Try(List<Spark> l, Surface to, int w, int h, V4 view)
+    {
+        Target t; try { t = For(to.w, to.h); } catch (InvalidOperationException) { return false; }
+        IntPtr rtv = t.rtv, cb = cbS; float* none = stackalloc float[4]; none[0] = none[1] = none[2] = none[3] = 0;
+        var v = new Viewport { w = w, h = h, max = 1 };
+        ((delegate* unmanaged[Stdcall]<IntPtr, uint, IntPtr*, IntPtr, void>)Fn(ctx, 33))(ctx, 1, &rtv, IntPtr.Zero);
+        ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, float*, void>)Fn(ctx, 50))(ctx, rtv, none);
+        ((delegate* unmanaged[Stdcall]<IntPtr, uint, Viewport*, void>)Fn(ctx, 44))(ctx, 1, &v);
+        ((delegate* unmanaged[Stdcall]<IntPtr, int, void>)Fn(ctx, 24))(ctx, 5);       // triangle strip
+        ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, IntPtr, uint, void>)Fn(ctx, 11))(ctx, sparkVs, IntPtr.Zero, 0);
+        ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, IntPtr, uint, void>)Fn(ctx, 9))(ctx, sparkPs, IntPtr.Zero, 0);
+        ((delegate* unmanaged[Stdcall]<IntPtr, uint, uint, IntPtr*, void>)Fn(ctx, 7))(ctx, 0, 1, &cb);
+        ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, float*, uint, void>)Fn(ctx, 35))(ctx, blend, none, 0xffffffff);
+        fixed (byte* b = block) for (int at = 0; at < l.Count; at += Batch)
+            {
+                int n = Math.Min(Batch, l.Count - at); *(V4*)b = view; l.CopyTo(at, room, 0, n);
+                fixed (Spark* r = room) System.Buffer.MemoryCopy(r, b + sizeof(V4), sizeof(Spark) * Batch, sizeof(Spark) * n);
+                ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, uint, IntPtr, void*, uint, uint, void>)Fn(ctx, 48))(ctx, cbS, 0, IntPtr.Zero, b, 0, 0);
+                ((delegate* unmanaged[Stdcall]<IntPtr, uint, uint, uint, uint, void>)Fn(ctx, 21))(ctx, 4, (uint)n, 0, 0);
+            }
+        ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, float*, uint, void>)Fn(ctx, 35))(ctx, IntPtr.Zero, none, 0xffffffff);       // the cat is drawn without blending
+        uint* box = stackalloc uint[6]; box[0] = box[1] = box[2] = 0; box[3] = (uint)w; box[4] = (uint)h; box[5] = 1;
+        ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, uint, uint, uint, uint, IntPtr, uint, uint*, void>)Fn(ctx, 46))(ctx, t.staging, 0, 0, 0, 0, t.tex, 0, box);
+        return Fetch(t, to, w, h);
+    }
+    static readonly byte[] block = new byte[sizeof(V4) + sizeof(Spark) * Batch];
+    bool Fetch(Target t, Surface to, int w, int h)
+    {
         Mapped m;
         if (((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, uint, int, uint, Mapped*, int>)Fn(ctx, 14))(ctx, t.staging, 0, 1, 0, &m) < 0) return false;
-        for (int y = 0; y < to.h; y++) System.Buffer.MemoryCopy((byte*)m.data + y * m.row, (byte*)to.bits + y * to.w * 4, to.w * 4, to.w * 4);
+        for (int y = 0; y < h; y++) System.Buffer.MemoryCopy((byte*)m.data + y * m.row, (byte*)to.bits + y * to.w * 4, w * 4, w * 4);
         ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, uint, void>)Fn(ctx, 15))(ctx, t.staging, 0);
         return true;
     }

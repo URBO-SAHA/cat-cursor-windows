@@ -14,7 +14,7 @@ static class Still
     public static void Live(Surface to, Animator a, Style s, float scale, float ox = 0, float oy = 0, bool bones = false)
     {
         bool pic = s.animal == Animal.picture;
-        var f = Rig.Build(a.pose, s, a.heading + a.spin, a.eyes, a.act == Act.loading ? M.frac(a.time * 1.1f) : -1, a.time);
+        var f = Rig.Build(a.pose, s, a.heading + a.spin, a.eyes, a.act == Act.loading ? M.frac(a.time * 1.1f) : -1, a.time, 1, a.wind);
         if (pic) to.Clear(); else Renderer.Shared.Draw(f, to, scale, ox, oy);
         if (!pic && !bones && !Effects.Active(a)) return;
         using (var g = Graphics.FromImage(to.bmp)) { Effects.Setup(g, to.h, scale, ox, oy); if (pic) Sticker.Draw(g, a, s); Effects.Draw(g, a, f, s, bones && !pic); }
@@ -34,7 +34,7 @@ static class Still
             }
             else
             {
-                var f = Rig.Build(tweak == null ? a.pose : tweak(a.pose), s, heading + a.spin, a.eyes, act == Act.loading ? M.frac(t) : -1, t, shadow);
+                var f = Rig.Build(tweak == null ? a.pose : tweak(a.pose), s, heading + a.spin, a.eyes, act == Act.loading ? M.frac(t) : -1, t, shadow, a.wind);
                 Renderer.Shared.Draw(f, to, scale, r.X, r.Y);
                 using (var g = Graphics.FromImage(to.bmp)) { Effects.Setup(g, h, scale, r.X, r.Y); Effects.Draw(g, a, f, s, bones); }
             }
@@ -81,6 +81,28 @@ static class Still
         }
     }
 
+    /// Every hero running, tapping and running in the dark, like the Mac app's --heroes.
+    public static void Heroes(string path)
+    {
+        var list = Array.FindAll(Style.Builtins, s => s.Power != Power.none); const double k = 0.9;
+        using (var sheet = new Bitmap(1560, 260 * list.Length, PixelFormat.Format32bppPArgb)) using (var g = Graphics.FromImage(sheet))
+        {
+            for (int n = 0; n < list.Length; n++) for (int col = 0; col < 3; col++)
+                {
+                    using (var b = new SolidBrush(Style.Rgb(col == 2 ? "23252B" : "F4F4F2"))) g.FillRectangle(b, col * 520, n * 260, 520, 260);
+                    var s = list[n]; var f = new Follower { size = k }; var p = new Powers(); bool tap = col == 1; f.jump(tap ? new P2(230, 90) : new P2(60, 90));
+                    for (int i = 0; i < (tap ? 70 : 34); i++)
+                    {
+                        f.step(1 / 60.0, new MouseSample { p = tap ? new P2(260, 90) : new P2(60 + i * 12.5, 95 + 45 * Math.Sin(i * 0.12)), leftClicks = tap && i == 60 ? 1 : 0 }); double h = f.anim.heading;
+                        p.Go(1 / 60.0, s.Power, s, f.pos, k, f.anim.act, f.cue, new P2(f.pos.x + Math.Cos(h) * 33 * k, f.pos.y + Math.Sin(h) * 14 * k));
+                    }
+                    using (var to = new Surface(520, 260)) { Renderer.Shared.Draw(p.Sparks(s, k), to, 520, 260, 0, 0, 520, 260); g.DrawImage(to.bmp, new Rectangle(col * 520, n * 260, 520, 260)); }
+                    using (var to = new Surface(216, 198)) { Live(to, f.anim, s, (float)k); g.DrawImage(to.bmp, new Rectangle(col * 520 + (int)(f.pos.x - 120 * k), (n + 1) * 260 - (int)(f.pos.y - 58 * k) - 198, 216, 198)); }
+                }
+            sheet.Save(path, ImageFormat.Png);
+        }
+    }
+
     /// The same contact sheet as the Mac app's --sheet, so the two can be compared side by side.
     public static void Sheet(string path)
     {
@@ -95,7 +117,7 @@ static class Still
             for (int n = 0; n < acts.Length; n++) for (int k = 0; k < 4; k++) Put(Image(B[0], acts[n].a, acts[n].t[k], scale: 1), n % 2 * 4 + k, n / 2);
             for (int k = 0; k < 8; k++) Put(Image(B[0], Act.walk, 0.2f, k * M.PI / 4, 1), k, 8);
             for (int k = 0; k < 8; k++) Put(Image(B[1], Act.walk, 0.2f, k * M.PI / 4, 1), k, 9);
-            for (int k = 0; k < B.Length; k++) Put(Image(B[k], k < 8 ? Act.idle : Act.sit, scale: 1), k % 8, 10 + k / 8);
+            for (int k = 0; k < 12; k++) Put(Image(B[k], k < 8 ? Act.idle : Act.sit, scale: 1), k % 8, 10 + k / 8);
             for (int k = 0; k < 4; k++) Put(Image(B[k + 6], Act.walk, 0.2f, -0.6f, 1), 4 + k, 11);
             for (int k = 0; k < 8; k++) Put(Image(B[k + 2], new[] { Act.sit, Act.sleep, Act.meow, Act.run }[k % 4], k % 4 == 2 ? 0.3f : 1.5f, scale: 1, bones: k == 7), k, 12);
             sheet.Save(path, ImageFormat.Png);

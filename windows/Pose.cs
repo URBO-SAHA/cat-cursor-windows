@@ -76,6 +76,7 @@ sealed class Animator
     public float gait = 1.3f;       // cycles per second, set by the follower
     public bool held;               // button still down: keep the paw on the ground
     public float rollAngle, rollSpeed = 5, loudness = 0.7f;
+    public float wind;              // lifts a cape: 0 hangs, 1 flies straight back
     float blinkAt = 2, twitchAt = 3;
 
     public bool finished => act.Duration() is float d && t >= d;
@@ -93,7 +94,7 @@ sealed class Animator
         act = a; t = 0;
         if (a == Act.roll) rollAngle = 0;
     }
-    public void seek(float x) { t = x; time = x; phase = x * gait; rollAngle = x * rollSpeed; pose = target(); motion = default; }
+    public void seek(float x) { t = x; time = x; phase = x * gait; rollAngle = x * rollSpeed; wind = act == Act.run ? 1 : act == Act.walk ? 0.45f : 0; pose = target(); motion = default; }
 
     public void step(float dt)
     {
@@ -102,6 +103,7 @@ sealed class Animator
         if (held && (act == Act.leftPaw || act == Act.rightPaw || act == Act.bothPaws) && t > 0.16f) t = 0.16f; else t += dt;
         if (act.Duration() is float d && t > d) t = d;
         phase = frac(phase + gait * dt);
+        wind += ((act == Act.run ? 1 : act == Act.walk || act == Act.drag ? 0.45f : act == Act.fall ? 0.7f : 0) - wind) * (1 - (float)Math.Exp(-7 * dt));
         if (act == Act.roll) rollAngle += rollSpeed * dt;
         if (time > blinkAt + 0.16f) blinkAt = time + (float)random(1.8, 4.5);
         if (time > twitchAt + 0.25f) twitchAt = time + (float)random(2.5, 6);

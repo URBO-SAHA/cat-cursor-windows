@@ -60,11 +60,11 @@ sealed class Studio : Window
 </ResourceDictionary>");
 
     readonly Model model; readonly Animator anim = new Animator(); Act act = Act.idle; bool bones, filling; int tab;
-    readonly Image stage = new Image { Stretch = Stretch.Fill }, badge = new Image { Width = 32, Height = 32 };
+    readonly Image stage = new Image { Stretch = Stretch.Fill }, glow = new Image { Stretch = Stretch.Fill }, badge = new Image { Width = 32, Height = 32 };
     readonly StackPanel side = new StackPanel { Margin = new Thickness(14) }, gallery = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(20, 0, 20, 14) };
     readonly ScrollViewer shelf = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled }, panel = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     readonly CheckBox power; readonly Button bone, delete, tabStyle, tabCursor; readonly Dictionary<Act, Button> moves = new Dictionary<Act, Button>();
-    WriteableBitmap frame; Surface canvas; TimeSpan last; string shown = "", listed = "", form = "";
+    WriteableBitmap frame, light; Surface canvas; readonly Powers powers = new Powers(); Act? cue; bool lit; TimeSpan last; string shown = "", listed = "", form = "";
 
     public Studio(Model m, int firstTab = 0)
     {
@@ -79,7 +79,7 @@ sealed class Studio : Window
         // The big preview
         var view = new Canvas { Width = 436, Height = 326, ClipToBounds = true, Background = Brushes.Transparent, Cursor = System.Windows.Input.Cursors.SizeWE, HorizontalAlignment = HorizontalAlignment.Center };
         var floor = new Ellipse { Width = 300, Height = 126, Fill = new SolidColorBrush(Color.FromArgb(14, 0, 0, 0)) }; Canvas.SetLeft(floor, 68); Canvas.SetTop(floor, 174); view.Children.Add(floor);
-        stage.Width = 436; stage.Height = 400; Canvas.SetTop(stage, -57); view.Children.Add(stage);
+        foreach (var i in new[] { glow, stage }) { i.Width = 436; i.Height = 400; Canvas.SetTop(i, -57); view.Children.Add(i); }
         double grab = 0; view.MouseLeftButtonDown += (o, e) => { grab = e.GetPosition(view).X; view.CaptureMouse(); }; view.MouseLeftButtonUp += (o, e) => view.ReleaseMouseCapture();
         view.MouseMove += (o, e) => { if (!view.IsMouseCaptured) return; double x = e.GetPosition(view).X; anim.heading = M.wrapAngle(anim.heading + (float)(x - grab) * 0.014f); grab = x; };
         bone = Pill("Show bones", () => { bones = !bones; bone.Background = bones ? Gold : Card; });
@@ -112,7 +112,7 @@ sealed class Studio : Window
     }
 
     static Button Pill(string t, Action a) { var b = new Button { Content = t, Style = (System.Windows.Style)Look["pill"] }; b.Click += (o, e) => a(); return b; }
-    void Play(Act a) { moves[act].Background = Card; act = a; moves[a].Background = Gold; anim.play(a, true); }
+    void Play(Act a) { moves[act].Background = Card; act = a; cue = a; moves[a].Background = Gold; anim.play(a, true); }
     void Tab(int i) { tab = i; tabStyle.Background = i == 0 ? Gold : Card; tabCursor.Background = i == 1 ? Gold : Card; form = ""; Fill(); panel.ScrollToTop(); }
 
     void Tick(object o, EventArgs e)
@@ -122,9 +122,19 @@ sealed class Studio : Window
         anim.gait = act == Act.run ? 2.7f : 1.5f; anim.step(dt);
         if (act.Duration() != null && anim.finished) Play(Act.idle);
         double z = 436 / 240.0 * VisualTreeHelper.GetDpi(this).DpiScaleX; int w = (int)(240 * z), h = (int)(220 * z);
-        if (canvas == null || canvas.w != w) { canvas?.Dispose(); canvas = new Surface(w, h); frame = new WriteableBitmap(w, h, 96, 96, PixelFormats.Pbgra32, null); stage.Source = frame; }
+        if (canvas == null || canvas.w != w) { canvas?.Dispose(); canvas = new Surface(w, h); frame = new WriteableBitmap(w, h, 96, 96, PixelFormats.Pbgra32, null); stage.Source = frame; light = new WriteableBitmap(w, h, 96, 96, PixelFormats.Pbgra32, null); glow.Source = light; }
+        Glow(dt, w, h);
         Still.Live(canvas, anim, model.Current, (float)z, 0, 0, bones);
         Native.GdiFlush(); frame.WritePixels(new Int32Rect(0, 0, w, h), canvas.bits, w * h * 4, w * 4);
+    }
+
+    /// The preview runs on the spot, so its trail is carried backwards instead.
+    void Glow(float dt, int w, int h)
+    {
+        const double k = 436 / 240.0, high = 220 * k; var s = model.Current; double g = anim.heading, v = anim.act == Act.run ? 420 * k : 0; var feet = new P2(120 * k, 58 * k);
+        powers.Go(dt, s.Power, s, feet, k, anim.act, cue, new P2(feet.x + Math.Cos(g) * 33 * k, feet.y + Math.Sin(g) * 14 * k), new P2(-Math.Cos(g) * v, -Math.Sin(g) * v * 0.42)); cue = null;
+        if (powers.Empty && !lit) return;
+        lit = !powers.Empty; Renderer.Shared.Draw(powers.Sparks(s, k), canvas, w, h, 0, 0, 436, high); light.WritePixels(new Int32Rect(0, 0, w, h), canvas.bits, w * h * 4, w * 4);
     }
 
     static readonly Dictionary<string, BitmapSource> thumbs = new Dictionary<string, BitmapSource>();
@@ -175,7 +185,7 @@ sealed class Studio : Window
     void Fill()
     {
         var s = model.Current;
-        string need = tab == 1 ? "cursor" : $"{s.IsBuiltin} {s.animal} {s.pattern == Pattern.solid} {s.accessory == Accessory.none}";
+        string need = tab == 1 ? "cursor" : $"{s.IsBuiltin} {s.animal} {s.pattern == Pattern.solid} {s.Suited} {s.accessory == Accessory.none} {s.hero == Power.none}";
         if (need != form) { form = need; side.Children.Clear(); updates.Clear(); if (tab == 0) StyleForm(s); else CursorForm(); }
         filling = true; foreach (var u in updates) u(s); filling = false;
     }
@@ -239,10 +249,11 @@ sealed class Studio : Window
             Slide("Ears", 0.5, 1.5, x => x.ears, (x, v) => x.ears = (float)v); Slide("Tail", 0.4, 1.3, x => x.tail, (x, v) => x.tail = (float)v);
             if (s.animal != Animal.bunny && s.animal != Animal.bear) Slide("Tail fluff", 0.8, 3, x => x.fluff, (x, v) => x.fluff = (float)v);
             Head("Extras"); Pick("Wearing", Skin.AccessoryLabels, x => (int)x.accessory, (x, i) => x.accessory = (Accessory)i);
-            if (s.accessory != Accessory.none) Tint("Its colour", x => x.accessoryColor, (x, v) => x.accessoryColor = v);
+            if (s.accessory != Accessory.none || s.Suited) Tint("Its colour", x => x.accessoryColor, (x, v) => x.accessoryColor = v);
+            Pick("Power", Skin.PowerLabels, x => (int)x.hero, (x, i) => x.hero = (Power)i);
         }
         Head("Sticker"); Tint("Edge colour", x => x.outline, (x, v) => x.outline = v); Slide("Edge width", 0, 2, x => x.outlineWidth, (x, v) => x.outlineWidth = (float)v);
-        Words("Says", x => x.word, (x, v) => x.word = v, 10); Tint("Hearts and stars", x => x.accent, (x, v) => x.accent = v);
+        Words("Says", x => x.word, (x, v) => x.word = v, 10); Tint(s.Power == Power.none ? "Hearts and stars" : "Power colour", x => x.accent, (x, v) => x.accent = v);
     }
     static string Last(string v) { var e = System.Globalization.StringInfo.GetTextElementEnumerator(v); string l = ""; while (e.MoveNext()) { var t = e.GetTextElement(); l = l.EndsWith("\u200D") || t == "\uFE0F" || t == "\u200D" || t.StartsWith("\u200D") ? l + t : t; } return l; }
     void ChoosePicture()

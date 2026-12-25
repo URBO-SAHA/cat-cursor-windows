@@ -73,9 +73,9 @@ sealed class Rig
         o.bones.Add(new[] { Flat(root), Flat(knee), Flat(paw), Flat(foot) });
     }
 
-    public static RigFrame Build(Pose pose, Style s, float heading, EyeMode eyes, float spinner, float time, float shadow = 1) => new Rig(pose, heading).Run(s, eyes, spinner, time, shadow);
+    public static RigFrame Build(Pose pose, Style s, float heading, EyeMode eyes, float spinner, float time, float shadow = 1, float wind = 0) => new Rig(pose, heading).Run(s, eyes, spinner, time, shadow, wind);
 
-    RigFrame Run(Style s, EyeMode eyes, float spinner, float time, float shadow)
+    RigFrame Run(Style s, EyeMode eyes, float spinner, float time, float shadow, float wind)
     {
         // Torso
         var axis = (pose.chest - pose.hip).Unit;
@@ -162,6 +162,22 @@ sealed class Rig
                 foreach (float y in new[] { 1f, -1f }) Add(c + new V3(0, y, 0), 1.6f, c + new V3(0, y * 8.5f, 0) + f * 0.5f, 5, Part.acc, 0);
                 Add(c + fw * 2, 2.6f, c + fw * 2, 2.5f, Part.white, 0);
             }
+        }
+        else if (s.accessory == Accessory.cape)
+        {   // Three soft strands from the shoulders, close enough to read as one cloth.
+            V3 rear = (pose.hip - pose.chest).Unit, n = V3.Mix(pose.chest, pose.head, 0.3f);
+            foreach (float y in new[] { 0f, -1f, 1f })
+            {
+                float flap = sin(time * (4 + 13 * wind) + y * 1.3f) * (0.6f + 4.4f * wind);
+                V3 a = n + new V3(-3, y * 7, 3), b = V3.Mix(pose.chest, pose.hip, 0.55f) + dorsal * (hr + 1.5f + 5 * wind) + new V3(0, y * 9, flap * 0.4f);
+                var c = pose.hip + dorsal * (hr + 0.5f + 9 * wind) + rear * (6 + 10 * wind) + new V3(0, y * 12, flap);
+                var d = c + V3.Mix(new V3(-5, y * 2, -14), new V3(-19, y * 3, 3 - flap * 1.7f), wind);
+                if (!rolling) { c.z = max(c.z, 7); d.z = max(d.z, 5); }
+                Add(a, 5, b, 5.5f, Part.acc, 3); Add(b, 5.5f, c, 6, Part.acc, 3); Add(c, 6, d, 5, Part.acc, 3);
+            }
+            V3 f = (pose.head - pose.chest).Unit, fw = (new V3(f.z, 0, -f.x) + new V3(0.001f, 0, 0)).Unit, mid = V3.Mix(pose.chest, pose.head, 0.4f);
+            float r = 12.4f * max(s.chub, hs); var prev = mid + fw * (r * 0.9f);
+            for (int i = 1; i <= 10; i++) { float a = i / 10f * 2 * PI; var q = mid + (fw * (cos(a) * 0.9f) + new V3(0, 1, 0) * sin(a)) * r; Add(prev, 2.8f, q, 2.8f, Part.acc, 0); prev = q; }
         }
         else if (s.accessory == Accessory.santa)
         {
