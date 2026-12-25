@@ -19,12 +19,13 @@ using HorizontalAlignment = System.Windows.HorizontalAlignment;
 using Image = System.Windows.Controls.Image;
 using Orientation = System.Windows.Controls.Orientation;
 using TextBox = System.Windows.Controls.TextBox;
+using Skin = global::Style;
 
 /// The window where you pick, change and make characters.
 sealed class Studio : Window
 {
     static readonly Brush Gold = B("E5B437"), Page = B("E8E8E8"), Card = B("F5F5F3"), Soft = B("6B6B6B");
-    static Brush B(string hex) { var c = Style.Rgb(hex); var b = new SolidColorBrush(Color.FromRgb(c.R, c.G, c.B)); b.Freeze(); return b; }
+    static Brush B(string hex) { var c = Skin.Rgb(hex); var b = new SolidColorBrush(Color.FromRgb(c.R, c.G, c.B)); b.Freeze(); return b; }
     static readonly ResourceDictionary Look = (ResourceDictionary)XamlReader.Parse(@"
 <ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
   <Style x:Key='focus'><Setter Property='Control.Template'><Setter.Value><ControlTemplate><Border Margin='-2' CornerRadius='15' BorderThickness='2' BorderBrush='#1D1D1F'/></ControlTemplate></Setter.Value></Setter></Style>
@@ -100,7 +101,7 @@ sealed class Studio : Window
         delete = Pill("Delete", AskDelete);
         var bar = new DockPanel { Margin = new Thickness(20, 12, 20, 8), LastChildFill = false };
         bar.Children.Add(new TextBlock { Text = "Styles", FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center });
-        foreach (var b in new[] { delete, Pill("Copy this style", model.Duplicate), Pill("Surprise me", () => model.Add(Style.Surprise())) }) { b.Margin = new Thickness(8, 0, 0, 0); DockPanel.SetDock(b, Dock.Right); bar.Children.Add(b); }
+        foreach (var b in new[] { delete, Pill("Copy this style", model.Duplicate), Pill("Surprise me", () => model.Add(Skin.Surprise())) }) { b.Margin = new Thickness(8, 0, 0, 0); DockPanel.SetDock(b, Dock.Right); bar.Children.Add(b); }
         shelf.Content = gallery; shelf.PreviewMouseWheel += (o, e) => { shelf.ScrollToHorizontalOffset(shelf.HorizontalOffset - e.Delta); e.Handled = true; };
         var foot = new StackPanel(); foot.Children.Add(bar); foot.Children.Add(shelf);
 
@@ -148,7 +149,7 @@ sealed class Studio : Window
         var s = model.Current; power.IsChecked = model.set.enabled; power.Content = model.set.enabled ? "On" : "Off";
         delete.Visibility = s.IsBuiltin ? Visibility.Collapsed : Visibility.Visible; bone.IsEnabled = s.animal != Animal.picture;
         if (shown != s.Key) { shown = s.Key; badge.Source = Source(Still.Head(s, 64)); }
-        var list = model.custom.AsEnumerable().Reverse().Concat(Style.Builtins).ToList(); string now = s.id + string.Join("\n", list.Select(x => x.Key));
+        var list = model.custom.AsEnumerable().Reverse().Concat(Skin.Builtins).ToList(); string now = s.id + string.Join("\n", list.Select(x => x.Key));
         if (listed != now)
         {
             listed = now; gallery.Children.Clear(); Button on = null;
@@ -204,7 +205,7 @@ sealed class Studio : Window
     {
         var b = new Button { Width = 46, Height = 22, HorizontalAlignment = HorizontalAlignment.Right, Style = (System.Windows.Style)Look["tile"], Cursor = System.Windows.Input.Cursors.Hand };
         var chip = new Border { Height = 20, Width = 44, CornerRadius = new CornerRadius(10), BorderBrush = B("C9C9C7"), BorderThickness = new Thickness(1), Margin = new Thickness(-4, -6, -4, -6) }; b.Content = chip;
-        b.Click += (o, e) => { using (var d = new System.Windows.Forms.ColorDialog { FullOpen = true, Color = Style.Rgb(get(model.Current)) }) if (d.ShowDialog(new Owner(this)) == System.Windows.Forms.DialogResult.OK) { string h = Style.Hex(d.Color.R, d.Color.G, d.Color.B); model.Edit(s => put(s, h)); } };
+        b.Click += (o, e) => { using (var d = new System.Windows.Forms.ColorDialog { FullOpen = true, Color = Skin.Rgb(get(model.Current)) }) if (d.ShowDialog(new Owner(this)) == System.Windows.Forms.DialogResult.OK) { string h = Skin.Hex(d.Color.R, d.Color.G, d.Color.B); model.Edit(s => put(s, h)); } };
         updates.Add(s => chip.Background = B(get(s))); Row(t, b, 170);
     }
     sealed class Owner : System.Windows.Forms.IWin32Window { readonly Window w; public Owner(Window w) { this.w = w; } public IntPtr Handle => new System.Windows.Interop.WindowInteropHelper(w).Handle; }
@@ -218,7 +219,7 @@ sealed class Studio : Window
     {
         Words("Name", x => x.name, (x, v) => x.name = v);
         if (s.IsBuiltin) Note("Change anything to start your own copy.");
-        Pick("Character", Style.AnimalLabels, x => (int)x.animal, (x, i) => { var a = (Animal)i; if (x.word == Style.Word(x.animal)) x.word = Style.Word(a); if (a == Animal.fox) x.fluff = 2.4f; else if (x.animal == Animal.fox) x.fluff = 1; x.animal = a; });
+        Pick("Character", Skin.AnimalLabels, x => (int)x.animal, (x, i) => { var a = (Animal)i; if (x.word == Skin.Word(x.animal)) x.word = Skin.Word(a); if (a == Animal.fox) x.fluff = 2.4f; else if (x.animal == Animal.fox) x.fluff = 1; x.animal = a; });
         if (s.animal == Animal.picture)
         {
             Words("Emoji", x => x.emoji, (x, v) => { x.emoji = Last(v); x.imageFile = null; });
@@ -227,7 +228,7 @@ sealed class Studio : Window
         }
         else
         {
-            Head("Coat"); Pick("Pattern", Style.PatternLabels, x => (int)x.pattern, (x, i) => x.pattern = (Pattern)i);
+            Head("Coat"); Pick("Pattern", Skin.PatternLabels, x => (int)x.pattern, (x, i) => x.pattern = (Pattern)i);
             Tint("Main colour", x => x.fur, (x, v) => x.fur = v);
             if (s.pattern != Pattern.solid || s.animal == Animal.bear) Tint("Second colour", x => x.fur2, (x, v) => x.fur2 = v);
             Tint("Inside of ears", x => x.inner, (x, v) => x.inner = v);
@@ -237,7 +238,7 @@ sealed class Studio : Window
             Head("Shape"); Slide("Body", 0.8, 1.35, x => x.chub, (x, v) => x.chub = (float)v); Slide("Head", 0.8, 1.25, x => x.head, (x, v) => x.head = (float)v);
             Slide("Ears", 0.5, 1.5, x => x.ears, (x, v) => x.ears = (float)v); Slide("Tail", 0.4, 1.3, x => x.tail, (x, v) => x.tail = (float)v);
             if (s.animal != Animal.bunny && s.animal != Animal.bear) Slide("Tail fluff", 0.8, 3, x => x.fluff, (x, v) => x.fluff = (float)v);
-            Head("Extras"); Pick("Wearing", Style.AccessoryLabels, x => (int)x.accessory, (x, i) => x.accessory = (Accessory)i);
+            Head("Extras"); Pick("Wearing", Skin.AccessoryLabels, x => (int)x.accessory, (x, i) => x.accessory = (Accessory)i);
             if (s.accessory != Accessory.none) Tint("Its colour", x => x.accessoryColor, (x, v) => x.accessoryColor = v);
         }
         Head("Sticker"); Tint("Edge colour", x => x.outline, (x, v) => x.outline = v); Slide("Edge width", 0, 2, x => x.outlineWidth, (x, v) => x.outlineWidth = (float)v);

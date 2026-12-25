@@ -27,13 +27,13 @@ jobs:
       - name: Test
         run: |
           $bad = 0; $s = (Resolve-Path ../shots).Path
-          foreach ($t in @(@('--logictest', "$s\logic.txt"), @('--sheet', "$s\sheet.png"), @('--screentest', $s), @('--studiotest', $s))) {
-            $p = Start-Process "out/Cat Cursor.exe" -ArgumentList $t[0], "`"$($t[1])`"" -PassThru; $null = $p.Handle
-            if (!$p.WaitForExit(90000)) { "$($t[0]) hung"; $p.Kill(); $bad = 1 } elseif ($p.ExitCode) { "$($t[0]) returned $($p.ExitCode)"; $bad = 1 }
-          }
+          function Go($flag, $arg) { $env:CATCURSOR_DIR = "$pwd\..\settings\$($flag.Trim('-'))"; $p = Start-Process "out/Cat Cursor.exe" -ArgumentList $flag, "`"$arg`"" -PassThru; $null = $p.Handle; @{ p = $p; flag = $flag } }
+          function Done($l) { foreach ($x in $l) { if (!$x.p.WaitForExit(60000)) { "$($x.flag) hung"; $x.p.Kill(); $script:bad = 1 } elseif ($x.p.ExitCode) { "$($x.flag) returned $($x.p.ExitCode)"; $script:bad = 1 } } }
+          Done @((Go '--logictest' "$s\logic.txt"), (Go '--sheet' "$s\sheet.png"), (Go '--studiotest' $s))
+          Done @(, (Go '--screentest' $s))
           Get-Content "$s\*.txt" | Where-Object { $_ }
           if (Test-Path "$env:TEMP/catcursor-error.txt") { Get-Content "$env:TEMP/catcursor-error.txt" }
-          if (Test-Path "$env:CATCURSOR_DIR/errors.txt") { Get-Content "$env:CATCURSOR_DIR/errors.txt" }
+          Get-ChildItem ../settings -Recurse -Filter errors.txt | Get-Content
           exit $bad
       - name: Start it for real, then kill it
         run: |

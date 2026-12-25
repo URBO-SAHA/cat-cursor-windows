@@ -189,6 +189,7 @@ sealed class Animator
                 p.fl = new V3(14 + k, 8, 1); p.fr = new V3(10 - k, -8, 1); p.hl = new V3(-20 - k, 8, 1); p.hr = new V3(-16 + k, -8, 1);
                 p.tailUp = 0; p.tailCurl = 0.02f;
             } else { loaf(ref p); p.head.z += 8; }
+        break;
         }
 
         switch (act) {
