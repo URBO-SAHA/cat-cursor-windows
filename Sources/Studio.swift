@@ -19,6 +19,8 @@ final class Stage: ObservableObject {
     @Published var act = Act.idle
     @Published var bones = false
     var cue: Act?
+    static weak var shown: Stage?          // for filming the window
+    init() { Stage.shown = self }
     var gait: Float { act == .run ? 2.7 : 1.5 }
     func play(_ a: Act) { act = a; cue = a; anim.play(a, restart: true) }
 }
@@ -151,7 +153,8 @@ struct Studio: View {
                             }.buttonStyle(.plain).id(s.id).accessibilityLabel(s.name).accessibilityAddTraits(s.id == model.selected ? .isSelected : [])
                         }
                     }.padding(.horizontal, 20).padding(.bottom, 16)
-                }.onChange(of: model.selected) { _, n in withAnimation { sc.scrollTo(n, anchor: .center) } }
+                }.onAppear { let first = CommandLine.arguments.contains("--film") ? "voltpaw" : model.selected; DispatchQueue.main.async { sc.scrollTo(first, anchor: .center) } }
+                .onChange(of: model.selected) { _, n in withAnimation { sc.scrollTo(n, anchor: .center) } }
             }
         }
     }
