@@ -9,6 +9,9 @@ using System.Threading;
 using System.Windows.Forms;
 using System.Windows.Threading;
 
+// System libraries come from the Windows folder only, never from a file that happens to lie next to the app.
+[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+
 static class Program
 {
     public static readonly string Exe = Process.GetCurrentProcess().MainModule.FileName;
