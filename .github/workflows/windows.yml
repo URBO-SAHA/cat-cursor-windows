@@ -3,7 +3,6 @@ on:
   push:
     branches: [main, windows]
     tags: ['v*']
-    paths: ['windows/**', 'Sounds/**', '.github/workflows/windows.yml']
   pull_request:
   workflow_dispatch:
 permissions:
