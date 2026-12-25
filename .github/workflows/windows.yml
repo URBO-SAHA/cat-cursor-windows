@@ -1,0 +1,53 @@
+name: Windows app
+on:
+  push:
+    branches: [main, windows]
+    paths: ['windows/**', 'Sounds/**', '.github/workflows/windows.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults: { run: { working-directory: windows, shell: pwsh } }
+    env: { CATCURSOR_DIR: '${{ github.workspace }}\settings' }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          dotnet build -c Release -o out -nologo -v q
+          if ($LASTEXITCODE) { exit 1 }
+          mkdir ../shots, ../settings -Force | Out-Null
+          if (!(Test-Path cat.ico)) {
+            $p = Start-Process "out/Cat Cursor.exe" -ArgumentList '--icon', 'cat.ico' -Wait -PassThru
+            if ($p.ExitCode) { Get-Content "$env:TEMP/catcursor-error.txt"; exit 1 }
+            Copy-Item cat.ico ../shots; dotnet build -c Release -o out -nologo -v q
+          }
+          Get-ChildItem out | Format-Table Name, Length
+      - name: Test
+        run: |
+          $bad = 0; $s = (Resolve-Path ../shots).Path
+          foreach ($t in @(@('--logictest', "$s\logic.txt"), @('--sheet', "$s\sheet.png"), @('--screentest', $s), @('--studiotest', $s))) {
+            $p = Start-Process "out/Cat Cursor.exe" -ArgumentList $t[0], "`"$($t[1])`"" -PassThru; $null = $p.Handle
+            if (!$p.WaitForExit(90000)) { "$($t[0]) hung"; $p.Kill(); $bad = 1 } elseif ($p.ExitCode) { "$($t[0]) returned $($p.ExitCode)"; $bad = 1 }
+          }
+          Get-Content "$s\*.txt" | Where-Object { $_ }
+          if (Test-Path "$env:TEMP/catcursor-error.txt") { Get-Content "$env:TEMP/catcursor-error.txt" }
+          if (Test-Path "$env:CATCURSOR_DIR/errors.txt") { Get-Content "$env:CATCURSOR_DIR/errors.txt" }
+          exit $bad
+      - name: Start it for real, then kill it
+        run: |
+          $e = (Resolve-Path "out/Cat Cursor.exe").Path; $p = Start-Process $e -PassThru; Start-Sleep 6
+          if ($p.HasExited) { "It closed by itself"; exit 1 }
+          "running, memory {0:N0} MB, processor {1:N1} s in 6 s" -f ($p.WorkingSet64 / 1MB), $p.TotalProcessorTime.TotalSeconds
+          "copies: " + (Get-Process 'Cat Cursor').Count
+          Start-Process $e -Wait; "copies after opening it twice: " + (Get-Process 'Cat Cursor').Count
+          $p.Kill(); Start-Sleep 2; $left = @(Get-Process 'Cat Cursor' -ErrorAction SilentlyContinue).Count; "copies after it was killed: $left"
+          if ($left) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows
+          path: |
+            windows/out/Cat Cursor.exe
+            shots
