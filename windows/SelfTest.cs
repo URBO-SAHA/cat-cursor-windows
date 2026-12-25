@@ -59,7 +59,7 @@ static class SelfTest
     }
     sealed class Box { public MouseSample m; }
 
-    static void Shot(string path) { var b = System.Windows.Forms.Screen.PrimaryScreen.Bounds; using (var i = new Bitmap(b.Width, b.Height)) { using (var g = Graphics.FromImage(i)) g.CopyFromScreen(b.X, b.Y, 0, 0, b.Size, CopyPixelOperation.SourceCopy | CopyPixelOperation.CaptureBlt); i.Save(path, ImageFormat.Png); } }
+    static void Shot(string path) { var b = System.Windows.Forms.Screen.PrimaryScreen.Bounds; using (var i = new Bitmap(b.Width, b.Height)) { using (var g = Graphics.FromImage(i)) g.CopyFromScreen(b.X, b.Y, 0, 0, b.Size); i.Save(path, ImageFormat.Png); } }
 
     /// Puts the real overlay on the real screen, first with a scripted pointer, then with simulated mouse input.
     public static bool Screen(string dir)
