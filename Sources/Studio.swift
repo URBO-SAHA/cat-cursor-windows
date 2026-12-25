@@ -18,17 +18,18 @@ final class Stage: ObservableObject {
     let anim = Animator()
     @Published var act = Act.idle
     @Published var bones = false
+    var cue: Act?
     var gait: Float { act == .run ? 2.7 : 1.5 }
-    func play(_ a: Act) { act = a; anim.play(a, restart: true) }
+    func play(_ a: Act) { act = a; cue = a; anim.play(a, restart: true) }
 }
 
 struct StageView: NSViewRepresentable {
     let stage: Stage, model: Model
     final class Host: NSView {
-        let cat = CatView(frame: .zero); var link: CADisplayLink?, last: CFTimeInterval = 0, stage: Stage!, model: Model!
-        override init(frame: NSRect) { super.init(frame: frame); addSubview(cat) }
+        let cat = CatView(frame: .zero), sparks = SparkView(frame: .zero), powers = Powers(); var lit = false, link: CADisplayLink?, last: CFTimeInterval = 0, stage: Stage!, model: Model!
+        override init(frame: NSRect) { super.init(frame: frame); addSubview(sparks); addSubview(cat) }
         required init?(coder: NSCoder) { fatalError() }
-        override func layout() { super.layout(); cat.frame = bounds }
+        override func layout() { super.layout(); cat.frame = bounds; sparks.frame = bounds }
         override func viewDidMoveToWindow() {
             link?.invalidate(); link = nil
             if window != nil { link = displayLink(target: self, selector: #selector(tick(_:))); link?.add(to: .main, forMode: .common) }
@@ -41,6 +42,10 @@ struct StageView: NSViewRepresentable {
             stage.anim.gait = stage.gait
             if stage.anim.finished { stage.anim.play(stage.act, restart: true) }
             stage.anim.step(Float(dt)); cat.render(stage.anim, model.current, bones: stage.bones)
+            // The preview runs on the spot, so its trail is carried backwards instead.
+            let s = model.current, a = stage.anim, k = bounds.width / CGFloat(canvasW), h = CGFloat(a.heading), v: CGFloat = a.act == .run ? 420 : 0, feet = CGPoint(x: 120 * k, y: 58 * k)
+            powers.step(dt, s.animal == .picture ? .none : s.power, style: s, feet: feet, k: k, act: a.act, cue: stage.cue, paw: CGPoint(x: feet.x + cos(h) * 33 * k, y: feet.y + sin(h) * 14 * k), drift: CGVector(dx: -cos(h) * v * k, dy: -sin(h) * v * 0.42 * k)); stage.cue = nil
+            if !powers.empty || lit { lit = !powers.empty; sparks.show(powers.sparks(s, k: k), bounds) }
         }
     }
     func makeNSView(context: Context) -> Host { let h = Host(frame: .zero); h.stage = stage; h.model = model; return h }
@@ -187,12 +192,13 @@ struct StyleEditor: View {
                 if s.animal != .bunny && s.animal != .bear { slider("Tail fluff", \.fluff, 0.8...3) }
                 title("Extras")
                 Picker("Wearing", selection: bind(\.accessory)) { ForEach(Accessory.allCases) { Text($0.label).tag($0) } }
-                if s.accessory != .none { color("Its colour", \.accessoryColor) }
+                if s.accessory != .none || s.pattern.rawValue >= 6 { color("Its colour", \.accessoryColor) }
+                Picker("Power", selection: bind(\.power)) { ForEach(Power.allCases) { Text($0.label).tag($0) } }
             }
             title("Sticker")
             color("Edge colour", \.outline); slider("Edge width", \.outlineWidth, 0...2)
             HStack { Text("Says"); TextField("MEOW!", text: Binding(get: { s.word }, set: { v in model.edit { $0.word = String(v.prefix(10)) } })).textFieldStyle(.roundedBorder) }
-            color("Hearts and stars", \.accent)
+            color(s.power == .none ? "Hearts and stars" : "Power colour", \.accent)
         }.font(.system(size: 12.5)).frame(maxWidth: .infinity, alignment: .leading)
     }
 }

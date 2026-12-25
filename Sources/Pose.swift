@@ -92,6 +92,7 @@ final class Animator {
     var rollAngle: Float = 0
     var rollSpeed: Float = 5
     var loudness: Float = 0.7
+    private(set) var wind: Float = 0 // lifts a cape: 0 hangs, 1 flies straight back
     private var blinkAt: Float = 2, twitchAt: Float = 3
 
     var finished: Bool { act.duration.map { t >= $0 } ?? false }
@@ -112,10 +113,11 @@ final class Animator {
         if a == .roll { rollAngle = 0 }
     }
     func snap() { pose = target(); motion = Pose.still }
-    func seek(_ x: Float) { t = x; time = x; phase = x * gait; rollAngle = x * rollSpeed; snap() }
+    func seek(_ x: Float) { t = x; time = x; phase = x * gait; rollAngle = x * rollSpeed; wind = act == .run ? 1 : act == .walk ? 0.45 : 0; snap() }
 
     func step(_ dt: Float) {
         time += dt
+        wind += ((act == .run ? 1 : act == .walk || act == .drag ? 0.45 : act == .fall ? 0.7 : 0) - wind) * (1 - exp(-7 * dt))
         let d = act.duration
         // While the button is held, freeze the tap at the moment of contact.
         if held, act == .leftPaw || act == .rightPaw || act == .bothPaws, t > 0.16 { t = 0.16 } else { t += dt }
