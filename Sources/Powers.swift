@@ -93,7 +93,7 @@ final class Powers {
 
     private func flame(_ p: CGPoint, _ k: CGFloat, _ a: SIMD4<Float>, _ b: SIMD4<Float>) { bits.append(Bit(p: p, v: CGVector(dx: r(-14, 14) * k, dy: r(28, 85) * k), life: Double(r(0.3, 0.62)), r: r(9, 17) * k, grow: -20, turn: 0, spin: 0, kind: .flame, color: r(0, 1) < 0.6 ? a : b)) }
     private func smoke(_ p: CGPoint, _ k: CGFloat, _ a: SIMD4<Float>, _ b: SIMD4<Float>) { var c = r(0, 1) < 0.7 ? b : a; c.w = 0.55; bits.append(Bit(p: p, v: CGVector(dx: r(-16, 16) * k, dy: r(2, 26) * k), life: Double(r(0.5, 0.95)), r: r(9, 16) * k, grow: 12, turn: r(0, 6), spin: r(-2, 2), kind: .smoke, color: c)) }
-    private func rock(_ p: CGPoint, _ k: CGFloat, _ v: CGVector, _ floor: CGFloat, _ c: SIMD4<Float>) { bits.append(Bit(p: p, v: v, life: Double(r(0.55, 0.9)), r: r(4, 8) * k, grow: -1, turn: r(0, 6), spin: r(-9, 9), kind: .rock, color: c, fall: 620, floor: floor)) }
+    private func rock(_ p: CGPoint, _ k: CGFloat, _ v: CGVector, _ floor: CGFloat, _ c: SIMD4<Float>) { bits.append(Bit(p: p, v: v, life: Double(r(0.55, 0.9)), r: r(4, 8) * k, grow: -1, turn: r(0, 6), spin: r(-9, 9), kind: .rock, color: Self.c("8B7B6B"), fall: 620, floor: floor)) }
     private func arc(_ a: CGPoint, _ b: CGPoint, _ w: CGFloat, _ life: Double, _ c: SIMD4<Float>, _ k: CGFloat) {
         let n = 7, dx = b.x - a.x, dy = b.y - a.y, l = max(hypot(dx, dy), 1)
         arcs.append(Arc(pts: (0...n).map { i in let u = CGFloat(i) / CGFloat(n), j = i == 0 || i == n ? 0 : r(-1, 1) * min(9 * k, l * 0.2); return CGPoint(x: a.x + dx * u - dy / l * j, y: a.y + dy * u + dx / l * j) }, life: life, w: w, color: c))
