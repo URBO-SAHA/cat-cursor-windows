@@ -14,7 +14,7 @@ static class Native
     [StructLayout(LayoutKind.Sequential)] public struct LASTINPUT { public int size; public uint time; }
     [StructLayout(LayoutKind.Sequential)] public struct GUITHREAD { public int size, flags; public IntPtr active, focus, capture, menuOwner, moveSize, caret; public RECT rc; }
     [StructLayout(LayoutKind.Sequential)] public struct ICONINFO { public bool icon; public int x, y; public IntPtr mask, color; }
-    [StructLayout(LayoutKind.Sequential)] public struct MOUSEINPUT { public int type; public int dx, dy, data, flags, time; public IntPtr extra; }
+    [StructLayout(LayoutKind.Sequential)] public struct MOUSEINPUT { public IntPtr type; public int dx, dy, data, flags, time; public IntPtr extra; }
     [StructLayout(LayoutKind.Sequential)] public struct MONITORINFO { public int size; public RECT all, work; public int flags; }
 
     [DllImport("gdi32.dll")] public static extern IntPtr CreateCompatibleDC(IntPtr dc);
