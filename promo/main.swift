@@ -3,6 +3,7 @@ import simd
 
 // Draws the promo video with the app's own characters and mouse reactions, driven by a scripted pointer.
 // promo <width> <height> <studio folder> | ffmpeg ...      or      promo poster <out.png> | promo moves <out.png>
+let px = CGFloat(Double(ProcessInfo.processInfo.environment["SCALE"] ?? "1")!)   // 2 = twice as sharp
 let ink = NSColor(hex: "141414"), paper = NSColor(hex: "E8E8E8"), gold = NSColor(hex: "E5B437")
 func style(_ id: String) -> Style { Style.builtins.first { $0.id == id }! }
 func font(_ s: CGFloat, _ w: NSFont.Weight = .heavy) -> NSFont { let f = NSFont.systemFont(ofSize: s, weight: w); return NSFont(descriptor: f.fontDescriptor.withDesign(.rounded)!, size: s)! }
@@ -29,7 +30,7 @@ func character(_ c: CGContext, _ a: Animator, _ s: Style, _ p: CGPoint, _ k: CGF
     }
     let f = buildRig(a.pose, style: s, heading: a.heading + a.spin, eyes: a.eyes, spinner: a.act == .loading ? frac(a.time * 1.1) : -1, time: a.time)
     let all = CGRect(x: 0, y: 0, width: CGFloat(canvasW), height: CGFloat(canvasH))
-    if let i = Renderer.shared.image(f, crop: all, scale: k) { c.draw(i, in: CGRect(x: 0, y: 0, width: i.width, height: i.height)) }
+    if let i = Renderer.shared.image(f, crop: all, scale: k * px) { c.draw(i, in: CGRect(x: 0, y: 0, width: CGFloat(i.width) / px, height: CGFloat(i.height) / px)) }
     c.scaleBy(x: k, y: k); Effects.draw(c, a, f, s)
 }
 func file(_ c: CGContext, _ p: CGPoint, _ on: Bool) {
@@ -79,7 +80,8 @@ func pointer(_ t: Double) -> CGPoint {
     return p
 }
 
-let f = Follower(), c = context(W, H)
+let PW = Int(CGFloat(W) * px), PH = Int(CGFloat(H) * px), f = Follower(), c = context(PW, PH)
+c.scaleBy(x: px, y: px)
 f.size = 2.7; f.jump(to: CGPoint(x: 420, y: 470))
 var napped = false, scrolled: CGFloat = 0, filePos = CGPoint(x: 285, y: 330)
 let crew = (0..<12).map { i -> Animator in let a = Animator(); a.heading = [-2.3, -0.85][i % 2]; a.play([.walk, .idle, .run, .walk][i % 4]); a.gait = [1.6, 1.4, 2.5, 1.5][i % 4]; a.phase = Float(i) * 0.17; return a }
@@ -156,5 +158,5 @@ for n in 0..<Int(to * fps) {
         let k = ease((t - a) / 0.22) * (1 - ease((t - b) / 0.2)); c.saveGState(); c.setAlpha(k); text(c, s, 540, (tall ? 1080 : 950) - 24 * (1 - k), 84); c.restoreGState()
     }
     c.restoreGState()
-    fwrite(c.data!, 1, W * H * 4, stdout)
+    fwrite(c.data!, 1, PW * PH * 4, stdout)
 }

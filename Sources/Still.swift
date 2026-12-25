@@ -24,7 +24,7 @@ enum Still {
     /// Just the head, for icons.
     static func head(_ s: Style, px: CGFloat) -> CGImage? {
         if s.animal == .picture { return Sticker.image(s) }
-        let tall: CGFloat = s.animal == .bunny ? 100 : 72, side = tall
+        let tall: CGFloat = s.animal == .bunny ? 106 : 78, side = tall
         return image(s, act: .sit, heading: -1.75, scale: px / side, crop: CGRect(x: 120 - side / 2, y: 58 + 34, width: side, height: side), shadow: 0) { $0.headPitch = 0.3; $0.headRoll = 0.1; $0.eyeOpen = 1; $0.earBack = 0 }
     }
 
@@ -38,7 +38,7 @@ enum Still {
         c.drawLinearGradient(g, start: CGPoint(x: 0, y: 924), end: CGPoint(x: 0, y: 100), options: [])
         if s.animal == .picture { if let i = Sticker.image(s) { c.draw(i, in: r.insetBy(dx: 110, dy: 110)) } }
         else {
-            let side: CGFloat = s.animal == .bunny ? 125 : 84
+            let side: CGFloat = s.animal == .bunny ? 132 : 95
             if let i = image(s, act: .sit, heading: -1.85, scale: 824 * S / side * 1, crop: CGRect(x: 120 - side / 2, y: 58 + 22, width: side, height: side), shadow: 0, tweak: { $0.headRoll = 0.1; $0.headPitch = 0.3; $0.tailSide = 0; $0.tailUp = 0; $0.eyeOpen = 1; $0.earBack = 0 }) { c.draw(i, in: r) }
         }
         return c.makeImage()

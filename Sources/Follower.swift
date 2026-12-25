@@ -21,6 +21,8 @@ final class Follower {
     private(set) var gap: CGFloat = 0
     private(set) var cue: Act?            // set for the one frame where a move with a sound begins
     private var last: CGPoint?
+    private var trail: CGPoint?           // dragged behind the pointer like a leash, so the cat faces where it is going
+    private var velocity = 0.0
     private var wanted: Float = -2.3
     private var downAt: CGPoint?, dragging = false, scrollIdle: Double = 9
     private var reversals: [(at: Double, speed: Double)] = [], dirX: CGFloat = 0, runX: CGFloat = 0, runStart: Double = 0
@@ -57,16 +59,25 @@ final class Follower {
         let reach: Float = 33
         func paw(_ h: Float) -> CGPoint { let g = projectGround(cos(h) * reach, sin(h) * reach); return CGPoint(x: CGFloat(g.x) * k, y: CGFloat(g.y) * k - 1) }
         let to = CGPoint(x: m.p.x - pos.x, y: m.p.y - pos.y), dist = hypot(to.x, to.y)
-        if dist > 38 * k { wanted = atan2(Float(to.y) / 0.62, Float(to.x)) }
+        let tail = trail ?? m.p, pull = CGPoint(x: m.p.x - tail.x, y: m.p.y - tail.y), leash = hypot(pull.x, pull.y), reachLeash = 12 * k
+        trail = tail
+        if leash > reachLeash {
+            trail = CGPoint(x: m.p.x - pull.x / leash * reachLeash, y: m.p.y - pull.y / leash * reachLeash)
+            wanted = atan2(Float(pull.y) / 0.62, Float(pull.x))
+        }
         else if idle > 0.35, !m.left, act != .fall, act != .purr {
             // Settle facing the viewer, so the body never hides what the pointer is on for long.
             wanted = cos(wanted) <= 0 ? -2.35 : -0.8
         }
         let locked = (act == .fall || act == .purr) && !anim.finished
         if !locked {
-            let turn = wrapAngle(wanted - anim.heading), maxTurn = Float(dt) * 13
-            anim.heading = wrapAngle(anim.heading + max(-maxTurn, min(maxTurn, turn * Float(1 - exp(-18 * dt)))))
-        }
+            var turn = wrapAngle(wanted - anim.heading)
+            // Turn around through the front, so the face stays in view.
+            if abs(turn) > 2.2, sin(wanted) < 0.4, sin(anim.heading + turn / 2) > 0.1 { turn -= turn > 0 ? 2 * .pi : -2 * .pi }
+            let maxTurn = Float(dt) * 15, now = max(-maxTurn, min(maxTurn, turn * Float(1 - exp(-18 * dt))))
+            anim.heading = wrapAngle(anim.heading + now)
+            anim.turnRate += (now / Float(dt) - anim.turnRate) * Float(1 - exp(-20 * dt))
+        } else { anim.turnRate = 0 }
         let q = paw(anim.heading), goal = CGPoint(x: m.p.x - q.x, y: m.p.y - q.y)
         let ex = goal.x - pos.x, ey = goal.y - pos.y, err = hypot(ex, ey)
         gap = dist
@@ -77,6 +88,8 @@ final class Follower {
             speed = err * f / CGFloat(dt)
         }
         let unit = speed / k   // rig units per second
+        let push = (Double(unit) - velocity) * (1 - exp(-9 * dt)); velocity += push
+        anim.push = max(-1, min(1, Float(push / dt) / 2200))
 
         // Pick the move, most urgent first.
         anim.held = m.left || m.right || m.other

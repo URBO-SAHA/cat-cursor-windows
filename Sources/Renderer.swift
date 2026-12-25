@@ -25,12 +25,12 @@ static float smin(float a, float b, float k) { if (k < .01) return min(a, b); fl
 static float cover(float d, float aa) { return clamp(.5 - d / aa, 0.0, 1.0); }
 static float hash(float2 p) { return fract(sin(dot(p, float2(41.3, 289.1))) * 43758.5); }
 
-fragment float4 fs(V in [[stage_in]], constant U &u [[buffer(0)]], constant Prim *pr [[buffer(1)]]) {
+static float4 shade(float2 at, constant U &u, constant Prim *pr) {
     float s = u.view.x, aa = 1.3 / s;
-    float2 p = float2(in.pos.x, u.view.y - in.pos.y) / s;
+    float2 p = float2(at.x, u.view.y - at.y) / s;
     int n = int(u.view.z);
     float D = 1e3, best = -1e4, nearest = 1e3, S = 1e3, dh = 1e3, headZ = -1e4, dl = 1e3, legZ = -1e4;
-    int win = 0, near = 0; float wt = 0, nt = 0; float3 nrm = float3(0, 0, 1);
+    float dEar = 1e3, dEar2 = 1e3, contact = 1e3; int win = 0, near = 0; float wt = 0, nt = 0; float3 nrm = float3(0, 0, 1);
     for (int i = 0; i < n; i++) {
         constant Prim &q = pr[i];
         float d = cone(p, q.a.xy, q.b.xy, q.a.w, q.b.w);
@@ -46,8 +46,10 @@ fragment float4 fs(V in [[stage_in]], constant U &u [[buffer(0)]], constant Prim
         }
         if (part == 2) { if (d < dh) { dh = d; headZ = z; } }
         if ((part == 4 || part == 6) && d > 0 && d < dl) { dl = d; legZ = z; }
-        float ds = cone(p, q.sh.xy, q.sh.zw, q.a.w * .8, q.b.w * .8);
-        S = min(S, ds);
+        if (part == 8) { if (q.info.w > 0) dEar = min(dEar, d); else dEar2 = min(dEar2, d); }
+        // The shadow lies on the ground, so it is as squashed as the ground is.
+        float2 gy = float2(1, 2.1); float ds = cone(p * gy, q.sh.xy * gy, q.sh.zw * gy, q.a.w * .85, q.b.w * .85);
+        S = smin(S, ds, 6); if (part == 7) contact = min(contact, ds);
     }
     if (best < -9e3) { win = near; wt = nt; }
     constant Prim &w = pr[win];
@@ -77,13 +79,13 @@ fragment float4 fs(V in [[stage_in]], constant U &u [[buffer(0)]], constant Prim
             if (part == 1) m = smoothstep(.0, .1, -dorsal - .15);
             if (part == 7) m = 1;
             if (part == 4 || part == 6) m = smoothstep(.72, .76, T);
-            if (part == 9) m = smoothstep(.72, .78, T + .03 * sin(p.x * 1.2));
+            if (part == 9) m = smoothstep(.74, .76, T);
             if (part == 2 && hh > 0 && f > 0) m = max(smoothstep(.0, .06, .50 - length(float2(l * .95, uu + .52))), smoothstep(0.0, .03, .10 - abs(l) - max(0.0, uu) * .12) * step(uu, .7) * step(-.5, uu) * (u.p3.z == 1 ? 0.0 : 1.0));
             if (part == 12) m = step(dorsal, .25);
         } else if (pat == 3) {
             if (part == 0) m = step(.42, sin(T * 6.5 + 1.2) * .7 + dorsal * .75);
             if (part == 2 && hh > 0) m = step(.0, l * 1.1 + uu * .55 - .28 + .06 * sin(uu * 9));
-            if (part == 8) m = win % 2 == 0 ? 1 : 0;
+            if (part == 8) m = w.info.w > 0 ? 1 : 0;
             if (part == 9) m = step(.35, T);
             if (part == 5) m = step(T, .3);
             if (u.p3.z == 4 && part == 8) m = 1;
@@ -103,20 +105,23 @@ fragment float4 fs(V in [[stage_in]], constant U &u [[buffer(0)]], constant Prim
         if (u.p3.z == 1 && part == 7) col = u.inner.rgb;                       // fox socks
         if (u.p3.z == 3 && part == 12) col = u.fur2.rgb;                       // bear muzzle
         if (part == 8 && u.p3.z != 4) {                                        // inside of the ear
-            float d = cone(p, w.a.xy, w.b.xy, w.a.w, w.b.w), face = dot(nrm, vF);
-            col = mix(col, u.inner.rgb, cover(d + (u.p3.z == 1 ? 1.6 : 2.4), aa * 1.5) * smoothstep(.15, .4, vF.z) * step(-.2, face));
+            float d = w.info.w > 0 ? dEar : dEar2, low = u.p3.z == 3 ? 1.0 : smoothstep(.12, .5, T);
+            col = mix(col, u.inner.rgb, cover(d + 2.9, aa * 2) * smoothstep(.15, .4, vF.z) * low);
         }
     } else if (part == 10) col = u.acc.rgb * mix(.86, 1.0, clamp(nrm.y + .7, 0.0, 1.0));
     else if (part == 11) col = float3(.985, .98, .96) * mix(.9, 1.0, clamp(nrm.y + .8, 0.0, 1.0));
     if (part == 11 && u.p2.z < 5 && u.p3.w == 1) col = float3(.95, .75, .25) * mix(.8, 1.05, clamp(nrm.y + .7, 0.0, 1.0));
 
+    // Gently darker towards the ground, which gives light coats some volume
+    col *= mix(float3(.945, .925, .90), float3(1), smoothstep(-3.0, -.6, (p.y - u.headC.y) / u.headC.w));
+
     // Soft crease where the head or a leg overlaps the body
-    if (!isHead && part != 8 && part < 10 && headZ > best && dh > 0) col = mix(col, u.line.rgb, cover(abs(dh - .5) - .3, aa) * .75);
+    if (!isHead && part != 8 && part < 10 && headZ > best && dh > 0) col = mix(col, u.line.rgb, cover(abs(dh - .5) - .3, aa) * .85 * smoothstep(.12, .4, vF.z) * smoothstep(-.35, .75, dot(normalize(p - u.headC.xy), normalize(float2(-vF.x, -.45)))));
     if (part < 8 && !isHead && legZ + 2 > best && dl < 2) col = mix(col, u.line.rgb, cover(abs(dl - .4) - .25, aa) * .55);
 
     // Face
     if (isHead && hh > 0 && f > 0) {
-        float es = .215 * u.p2.w, ex = .42;
+        float es = .245 * u.p2.w, ex = .43;
         float2 e = float2(abs(l) - ex, uu - .03) / es; float fw = max(aa / u.headC.w / es * 1.1 / max(.3, abs(f)), .02);
         if (abs(l) < 1) {
             int mode = int(u.p1.z); float open = u.p1.w;
@@ -125,7 +130,8 @@ fragment float4 fs(V in [[stage_in]], constant U &u [[buffer(0)]], constant Prim
                 float2 g = float2(e.x, e.y / mix(.4, 1.0, open)); float r = length(g);
                 col = mix(col, u.eye.rgb, cover(r - 1, fw));
                 col = mix(col, u.pupil.rgb, cover(r - u.p3.y, fw));
-                if (u.p3.y > .8) col = mix(col, float3(1), cover(length(g - float2(l > 0 ? -.25 : .25, .34)) - .22, fw));
+                float gl = u.p3.y > .8 ? .24 : .15;                              // a glint, on the same side in both eyes
+                col = mix(col, float3(1), cover(length(g - float2(-.24, .30)) - gl, fw));
             } else if (mode == 3) {
                 float r = length(e), a = atan2(e.y, e.x) / 6.28318 * (l > 0 ? 1 : -1);
                 float sp = abs(fract(r * 2.1 - a - u.view.w * 1.5) - .5) * 2;
@@ -164,12 +170,18 @@ fragment float4 fs(V in [[stage_in]], constant U &u [[buffer(0)]], constant Prim
     }
 
     float inside = cover(D, aa), ow = u.p1.y, rim = cover(D - ow, aa);
-    float shadow = u.p3.x * smoothstep(6.0, -11.0, S);
+    float shadow = u.p3.x * (.85 * smoothstep(9.0, -12.0, S) + .75 * smoothstep(8.0, -5.0, contact));
     float halo = .10 * smoothstep(ow + 3.5, ow, D);                             // keeps the white edge readable on white pages
     float4 c = float4(0, 0, 0, max(shadow, halo));
     c = c * (1 - rim) + float4(u.outline.rgb, 1) * rim;
     c = c * (1 - inside) + float4(col, 1) * inside;
     return c;
+}
+// Coat markings have hard edges, so pixels where the colour changes are drawn from four samples.
+fragment float4 fs(V in [[stage_in]], constant U &u [[buffer(0)]], constant Prim *pr [[buffer(1)]]) {
+    float4 c = shade(in.pos.xy, u, pr); float3 e = fwidth(c.rgb);
+    if (max(e.x, max(e.y, e.z)) < .06) return c;
+    return (shade(in.pos.xy + float2(-.125, -.375), u, pr) + shade(in.pos.xy + float2(.375, -.125), u, pr) + shade(in.pos.xy + float2(-.375, .125), u, pr) + shade(in.pos.xy + float2(.125, .375), u, pr)) * .25;
 }
 """
 

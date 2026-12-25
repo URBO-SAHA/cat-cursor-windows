@@ -46,4 +46,4 @@ Change the colours, pattern, eyes, ears, tail and accessories, use any emoji or 
 
 Your own styles are saved in `~/Library/Application Support/Cat Cursor/styles.json`. `CATCURSOR_DIR=$(mktemp -d) "build/Cat Cursor.app/Contents/MacOS/CatCursor" --logictest` runs the checks without moving your pointer. `promo/` draws the video and pictures, and `promo/sound.py` makes every sound and the music.
 
-Inspired by a "Cat cursor" concept video shared online. All code and drawings here were made from scratch.
+Inspired by the "Cat cursor" concept by [bitan paul (@bitan_builds)](https://x.com/bitan_builds/status/2136065279038029899). All code and drawings here were made from scratch.
