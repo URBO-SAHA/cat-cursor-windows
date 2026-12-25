@@ -39,7 +39,7 @@ It also has a ball of yarn you can throw around the screen (in the same menu).
 
 ![The built-in characters](docs/characters.png)
 
-## 6 superheroes (Mac only for now)
+## 6 superheroes
 
 ![Voltpaw, Emberfox, Frostbun, Bouldor, Duskclaw and Novahound](docs/heroes.png)
 
@@ -66,7 +66,7 @@ Change the colours, pattern, eyes, ears, tail and accessories, use any emoji or 
 | `Style.swift` | The built-in characters |
 | `Powers.swift` | The superheroes' powers |
 
-The Windows version is in `windows/` (C#, no extra packages). `dotnet build windows` makes it on a Windows PC, and GitHub builds and tests every change.
+The Windows version is in `windows/` (C#, no extra packages). `dotnet build windows` makes it on a Windows PC, and GitHub builds and tests every change. On Linux or a Mac, `dotnet build windows -p:EnableWindowsTargeting=true` compiles the same `.exe`, with Microsoft's own .NET SDK.
 
 On a Mac, your own styles are saved in `~/Library/Application Support/Cat Cursor/styles.json`. `CATCURSOR_DIR=$(mktemp -d) "build/Cat Cursor.app/Contents/MacOS/CatCursor" --logictest` runs the checks without moving your pointer. `promo/` draws the video and pictures, and `promo/sound.py` makes every sound and the music.
 

@@ -55,7 +55,23 @@ static class SelfTest
         var a1 = new Model(); a1.set.sounds = false; a1.set.soundVolume = 0.3; a1.Select("marmalade"); a1.Edit(x => x.fur = "3366FF"); a1.Edit(x => x.name = "Blue"); Check("editing a built-in makes one copy", a1.custom.Count == 1 && a1.Current.name == "Blue" && Style.Builtins[1].fur == "F08C2E");
         a1.Save(); var b1 = new Model(); Check("settings and styles survive a restart", b1.custom.Count == 1 && b1.Current.Key == a1.Current.Key && !b1.set.sounds && b1.set.soundVolume == 0.3); b1.Remove(b1.Current); Check("delete falls back to Midnight", b1.custom.Count == 0 && b1.Current.id == "midnight"); b1.Save();
         b1.AtLogin = true; bool on = b1.AtLogin; b1.AtLogin = false; Check("opens at sign-in, and can be turned off", on && !b1.AtLogin);
-        File.WriteAllText(path, log.ToString()); return ok;
+        Heroes(js); File.WriteAllText(path, log.ToString()); return ok;
+    }
+    static void Heroes(System.Web.Script.Serialization.JavaScriptSerializer js)
+    {
+        Check("six heroes", Style.Builtins.Count(s => s.Power != Power.none) == 6);
+        Check("styles saved before heroes still open", Style.FromJson(js.Deserialize<Dictionary<string, object>>("{\"id\":\"OLD\",\"animal\":\"cat\",\"pattern\":1,\"accessory\":\"collar\"}")).Power == Power.none);
+        var mac = Style.FromJson(js.Deserialize<Dictionary<string, object>>("{\"id\":\"Y\",\"animal\":\"dog\",\"pattern\":7,\"accessory\":\"cape\",\"hero\":\"quake\"}")); Check("opens a hero made on a Mac", mac.Power == Power.quake && mac.pattern == Pattern.hood && mac.accessory == Accessory.cape);
+        foreach (var s in Style.Builtins)
+        {
+            Check(s.name + ": survives saving", Style.FromJson(js.Deserialize<Dictionary<string, object>>(js.Serialize(s.ToJson()))).Key == s.Key);
+            var p = new Powers(); var f = Fresh(); bool hero = s.Power != Power.none; int most = 0; double slow = 0; var w = new System.Diagnostics.Stopwatch();
+            int Play(double secs, Func<double, int, MouseSample> g) { most = 0; for (int i = 0; i < (int)(secs * 60); i++) { f.step(1 / 60.0, g(i / 60.0, i)); w.Restart(); p.Go(1 / 60.0, s.Power, s, f.pos, 0.72, f.anim.act, f.cue, f.pos); most = Math.Max(most, p.Sparks(s, 0.72).Count); slow = Math.Max(slow, w.Elapsed.TotalMilliseconds); } return most; }
+            int trail = Play(3, (t, i) => At(500 + 700 * Math.Sin(t * 4), 500 + 300 * Math.Cos(t * 5))); Play(3, (t, i) => At(500, 500));
+            int tap = Play(0.4, (t, i) => { var m = At(500, 500); m.leftClicks = i == 2 ? 1 : 0; return m; });
+            Check(s.name + ": trail and tap", hero ? trail > 15 && tap > 3 : trail == 0 && tap == 0, $"trail {trail}, tap {tap}, slowest {slow:0.00} ms");
+            Play(45, (t, i) => At(500, 500)); Check(s.name + ": nothing left while asleep", p.Empty);
+        }
     }
     sealed class Box { public MouseSample m; }
 
@@ -82,6 +98,16 @@ static class SelfTest
         var w = System.Diagnostics.Stopwatch.StartNew(); o.Start(); Thread.Sleep(4800); Shot(Path.Combine(dir, "screen.png")); end.WaitOne(20000); double secs = w.Elapsed.TotalSeconds; o.Stop();
         Check("the cat runs on screen", o.failed == null && frames > 50, $"{frames} frames in {secs:0.0} s, software drawing: {Renderer.Shared.Software} {o.failed}");
         foreach (var a in new[] { Act.run, Act.leftPaw, Act.roll, Act.meow, Act.fall }) Check("shows " + a, seen.Contains(a));
+
+        // Every hero in turn, chased around the screen and tapping
+        foreach (var hero in Style.Builtins.Where(x => x.Power != Power.none))
+        {
+            model.Select(hero.id); end.Reset(); bool lit = false, shot = false; int drawn = 0; o = new Overlay(model) { done = () => end.Set() }; var self = o; var time = System.Diagnostics.Stopwatch.StartNew();
+            o.script = t => { if (t > 2) return null; var m = At(cx + 0.35 * area.Width * Math.Sin(t * 5), cy + 0.3 * area.Height * Math.Cos(t * 4)); m.leftClicks = t > 1.5 && t < 1.52 ? 1 : 0; return m; };
+            o.watch = (t, s, f) => { drawn++; lit |= self.HasPower; if (t > 1 && !shot) { shot = true; Shot(Path.Combine(dir, "hero-" + hero.id + ".png")); } };
+            o.Start(); end.WaitOne(20000); double took = time.Elapsed.TotalSeconds; o.Stop(); Check(hero.name + " shows its power", lit && o.failed == null, $"{drawn / took:0} frames a second {o.failed}");
+        }
+        model.Select("marmalade");
 
         // Real input, sent through Windows itself
         long arrow = SystemPointer.Fingerprint(); seen.Clear(); o = new Overlay(model); o.watch = (t, s, f) => { lock (seen) seen.Add(f.anim.act); };
