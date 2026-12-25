@@ -39,6 +39,14 @@ It also has a ball of yarn you can throw around the screen (in the same menu).
 
 ![The built-in characters](docs/characters.png)
 
+## 6 superheroes (Mac only for now)
+
+![Voltpaw, Emberfox, Frostbun, Bouldor, Duskclaw and Novahound](docs/heroes.png)
+
+Move fast or click to see their powers: lightning, fire, ice, earthquakes, shadow smoke and stars. They're at the end of the **Styles** row. You can also give a cape, a hero suit or a power to your own characters.
+
+[Watch them in action](https://www.youtube.com/shorts/15-0VEQwVsY)
+
 ## Make your own
 
 Change the colours, pattern, eyes, ears, tail and accessories, use any emoji or your own picture, or press **Surprise me**. The app's icons change to match.
@@ -56,6 +64,7 @@ Change the colours, pattern, eyes, ears, tail and accessories, use any emoji or 
 | `Renderer.swift` | The GPU drawing |
 | `Follower.swift` | Reactions to the mouse |
 | `Style.swift` | The built-in characters |
+| `Powers.swift` | The superheroes' powers |
 
 The Windows version is in `windows/` (C#, no extra packages). `dotnet build windows` makes it on a Windows PC, and GitHub builds and tests every change.
 
