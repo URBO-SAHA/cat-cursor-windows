@@ -113,4 +113,10 @@ jobs:
           (cd pack && zip ../Cat-Cursor-Windows.zip *)
           cp built/linux/Cat-Cursor-Linux.tar.gz .
           for f in Cat-Cursor-Windows.zip Cat-Cursor-Linux.tar.gz; do sha256sum $f > $f.sha256; done
-          gh release create "$TAG" Cat-Cursor-Windows.zip* Cat-Cursor-Linux.tar.gz* --verify-tag --title "Cat Cursor ${TAG#v} for Windows and Linux" --notes-file RELEASE_NOTES.md
+          about=(--title "Cat Cursor ${TAG#v} for Windows and Linux" --notes-file RELEASE_NOTES.md)
+          files=(Cat-Cursor-Windows.zip* Cat-Cursor-Linux.tar.gz*)
+          if gh release view "$TAG" >/dev/null 2>&1; then       # made by hand on GitHub's release page
+            gh release upload "$TAG" "${files[@]}" --clobber && gh release edit "$TAG" "${about[@]}"
+          else
+            gh release create "$TAG" "${files[@]}" --verify-tag "${about[@]}"
+          fi
