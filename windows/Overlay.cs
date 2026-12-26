@@ -57,7 +57,7 @@ sealed class Overlay
     public Follower follower; public Yarn yarn;
     public volatile bool HasYarn;
     /// Self-test only: replaces the real mouse, and sees every finished frame.
-    public Func<double, MouseSample?> script; public Action<double, Surface, Follower> watch; public Action done;
+    public Func<double, MouseSample?> script; public Func<Hearing> hearing = Reach.Now; public Action<double, Surface, Follower> watch; public Action done;
     public Exception failed;
 
     public Overlay(Model m) { model = m; }
@@ -80,14 +80,14 @@ sealed class Overlay
             yarn = new Yarn(); follower = new Follower();
             Native.GetCursorPos(out var at); double S = Native.Scale(at), before = 0, slow = 1, raise = 0, fade = 1, scripted = 0;
             follower.jump(new P2(at.x / S + 60, -at.y / S + 30)); win.Canvas(8, 8).Clear(); win.Present(at.x, at.y, 0); win.Show(true);
-            float? volume = SystemVolume.Read(), said = null; bool busy = false, menu = false, typing = false, away = false, swapped = false; uint lastInput = 0; string pointer = "";
+            float? volume = SystemVolume.Read(), said = null; bool busy = false, menu = false, typing = false, away = false, swapped = false, deaf = false; uint lastInput = 0; string pointer = "";
             var clock = System.Diagnostics.Stopwatch.StartNew();
             while (!stop)
             {
                 while (Native.PeekMessage(out var msg, IntPtr.Zero, 0, 0, 1)) { Native.TranslateMessage(ref msg); Native.DispatchMessage(ref msg); }
                 while (todo.TryDequeue(out var job)) job();
                 double now = clock.Elapsed.TotalSeconds, dt = Math.Max(0.001, Math.Min(0.05, now - before)); before = now; slow += dt; raise += dt;
-                Native.GetCursorPos(out at);
+                if (Native.GetCursorPos(out var spot)) at = spot;       // refused on the permission screen: stay where we were
                 var ci = new Native.CURSORINFO { size = System.Runtime.InteropServices.Marshal.SizeOf(typeof(Native.CURSORINFO)) }; bool known = Native.GetCursorInfo(ref ci);
 
                 if (slow > 0.2)     // things that only need checking a few times a second
@@ -99,6 +99,8 @@ sealed class Overlay
                     var gt = new Native.GUITHREAD { size = System.Runtime.InteropServices.Marshal.SizeOf(typeof(Native.GUITHREAD)) };
                     menu = Native.GetGUIThreadInfo(0, ref gt) && (gt.flags & 0x14) != 0;
                     away = script == null && Native.SHQueryUserNotificationState(out int q) == 0 && q == 3;       // a full-screen game
+                    var hears = script == null ? hearing() : Hearing.all; deaf = hears != Hearing.all; away |= hears == Hearing.elsewhere;
+                    if (!away) win.Raise();     // the taskbar comes forward whenever it is used
                 }
                 MouseSample m;
                 if (script != null) { scripted += dt; if (!(script(scripted) is MouseSample x)) { done?.Invoke(); return; } m = x; }
@@ -108,19 +110,20 @@ sealed class Overlay
                     said = null;
                 }
                 // Something was typed if Windows saw input and the mouse did nothing. No key is ever read.
+                // Windows hides clicks in administrator programs from us, so there the guess would be wrong.
                 var li = new Native.LASTINPUT { size = 8 }; Native.GetLastInputInfo(ref li);
-                if (li.time != lastInput) { lastInput = li.time; if (ears.events == 0 && model.set.hideTyping && follower.idle > 0.3) typing = true; }
+                if (li.time != lastInput) { lastInput = li.time; if (ears.events == 0 && !deaf && model.set.hideTyping && follower.idle > 0.3) typing = true; }
                 ears.left = ears.right = ears.other = ears.events = 0; ears.scroll = 0;
 
                 double k = model.set.size / 100; follower.size = k; follower.allowSleep = model.set.naps;
                 var was = follower.pos; follower.step(dt, m);
                 if (script == null && follower.cue is Act cue) model.Sound(cue);
-                if (follower.idle < 0.05) typing = false;
+                if (follower.idle < 0.05 || deaf) typing = false;
 
                 // The arrow becomes the dot. Asked again now and then, because Windows reloads its pointers when the theme changes.
                 string want = script != null || !model.set.hidePointer || away ? "own" : (model.set.showDot && !typing ? "dot" : "none") + S;
                 if (want != pointer || raise > 2) { if (want == "own") SystemPointer.Restore(); else SystemPointer.Replace(want.StartsWith("dot"), S); pointer = want; }
-                if (raise > 2) { raise = 0; win.Raise(); }
+                if (raise > 2) raise = 0;
 
                 fade += ((typing || away ? 0 : 1) - fade) * (1 - Math.Exp(-10 * dt));
                 double z = S * k * follower.shrink, x0 = follower.pos.x * S - Rig.OriginX * z, y0 = -follower.pos.y * S + Rig.OriginY * z;

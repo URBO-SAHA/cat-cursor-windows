@@ -82,8 +82,10 @@ final class Follower {
         let ex = goal.x - pos.x, ey = goal.y - pos.y, err = hypot(ex, ey)
         gap = dist
         var speed: CGFloat = 0
-        if !locked || dist > 260 {
-            let f = CGFloat(1 - exp(-(m.left ? 22.0 : 11.0) * dt))
+        // Busy spinning or purring: stay put, but glide along if the pointer leaves.
+        let pullIn = locked ? max(0, 1 - 90 / max(err, 1)) : 1
+        if pullIn > 0 {
+            let f = CGFloat(1 - exp(-(m.left ? 22.0 : 11.0) * dt)) * pullIn
             pos.x += ex * f; pos.y += ey * f
             speed = err * f / CGFloat(dt)
         }
