@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The characters, moves, reactions and powers are the same files the Windows app uses. Only what touches the system is different. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>cat-cursor</AssemblyName>
+    <RootNamespace>CatCursor</RootNamespace>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <Version>1.4.0</Version>
+    <Product>Cat Cursor</Product>
+    <Company>Community build, original by brocketdesign</Company>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.24" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.24" />
+    <PackageReference Include="Avalonia.Controls.ColorPicker" Version="11.3.24" />
+    <PackageReference Include="SkiaSharp.HarfBuzz" Version="2.88.9" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../windows/Maths.cs;../windows/Pose.cs;../windows/Rig.cs;../windows/Follower.cs;../windows/Powers.cs;../windows/Style.cs;../windows/Model.cs;../windows/Effects.cs;../windows/Still.cs;../windows/Sounds.cs;../windows/Yarn.cs;../windows/SelfTest.cs" LinkBase="Shared" />
+    <EmbeddedResource Include="../windows/cat.hlsl" LogicalName="cat.hlsl" />
+    <EmbeddedResource Include="../windows/sparks.hlsl" LogicalName="sparks.hlsl" />
+    <EmbeddedResource Include="../Sounds/*.wav" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>
