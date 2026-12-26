@@ -82,7 +82,7 @@ jobs:
           cat shots/*.txt shots/*/*.txt; find settings -name errors.txt -exec cat {} +; exit $bad
       - name: Install it, use it, kill it, remove it
         run: |
-          export DISPLAY=:91 HOME="$PWD/home"; mkdir -p home; sh pack/cat-cursor/install.sh; app="$HOME/.local/bin/cat-cursor"; set="$HOME/.config/Cat Cursor/settings.json"
+          unset XDG_CONFIG_HOME XDG_DATA_HOME; export DISPLAY=:91 HOME="$PWD/home"; mkdir -p home; sh pack/cat-cursor/install.sh; app="$HOME/.local/bin/cat-cursor"; set="$HOME/.config/Cat Cursor/settings.json"
           "$app" >/dev/null 2>&1 & p=$!; sleep 5; kill -0 $p; "$app"; test "$(pgrep -xc cat-cursor)" = 1
           "$app" --toggle; sleep 1; grep '"enabled":false' "$set"; "$app" --toggle; sleep 1; grep '"enabled":true' "$set"
           kill -9 $p; sleep 1; if pgrep -x cat-cursor; then exit 1; fi
