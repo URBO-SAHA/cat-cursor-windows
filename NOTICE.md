@@ -6,6 +6,8 @@ The idea was inspired by the "Cat cursor" concept by [bitan paul (@bitan_builds)
 
 **Licence:** the original project had no licence file when this version was made. So this repository doesn't grant one either: nobody but the original author can give permission to reuse that work. If brocketdesign adds a licence, this project will follow it.
 
-**Changed here:** the superheroes, capes, suits and powers were ported from the Mac app to Windows (`windows/Powers.cs`, `windows/sparks.hlsl` and changes to the other files in `windows/`), with tests, documentation and releases.
+**Changed here:** the superheroes, capes, suits and powers were ported from the Mac app to Windows (`windows/Powers.cs`, `windows/sparks.hlsl` and changes to the other files in `windows/`), with tests, documentation and releases. The Linux version (`linux/`) is new, and uses the characters, animation and shaders from `windows/`.
+
+**Inside the Linux download:** .NET, Avalonia, SkiaSharp and HarfBuzz (MIT License) and Skia (BSD 3-Clause License). They keep their own licences: [.NET](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT), [Avalonia](https://github.com/AvaloniaUI/Avalonia/blob/master/licence.md), [SkiaSharp](https://github.com/mono/SkiaSharp/blob/main/LICENSE.md), [HarfBuzz](https://github.com/harfbuzz/harfbuzz/blob/main/COPYING), [Skia](https://github.com/google/skia/blob/main/LICENSE).
 
 If you are the author and want something changed or taken down, please open an issue.

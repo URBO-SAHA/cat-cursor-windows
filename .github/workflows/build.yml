@@ -1,14 +1,14 @@
-name: Windows app
+name: Build and test
 on:
   push:
-    branches: [main, windows]
+    branches: [main, windows, linux]
     tags: ['v*']
   pull_request:
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  build:
+  windows:
     runs-on: windows-latest
     timeout-minutes: 15
     defaults: { run: { working-directory: windows, shell: pwsh } }
@@ -55,21 +55,62 @@ jobs:
             windows/out/Cat Cursor.exe
             shots
 
-  # A version tag such as v1.4.0 publishes a release, but only after every test above has passed on real Windows.
+  linux:
+    runs-on: ubuntu-22.04       # an older system, so the app also runs on older ones
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '10.0.x' }
+      - name: Build
+        run: |
+          sudo apt-get update -q && sudo apt-get install -qy xvfb openbox picom xterm fonts-noto-color-emoji libegl1 libgl1-mesa-dri libxtst6 >/dev/null
+          dotnet publish linux -c Release -r linux-x64 -o out -nologo -v q
+          mkdir -p shots settings pack/cat-cursor && out/cat-cursor --icon out/cat-cursor.png
+          cp out/cat-cursor out/*.so out/cat-cursor.png linux/install.sh NOTICE.md pack/cat-cursor/
+          tar -C pack -czf Cat-Cursor-Linux.tar.gz cat-cursor && ls -l pack/cat-cursor *.tar.gz
+      - name: Test
+        run: |
+          bad=0; go() { mkdir -p "settings/$4"; CATCURSOR_DIR="$PWD/settings/$4" DISPLAY=$1 timeout 110 out/cat-cursor --$2 "shots/$3" || { echo "$2 $3 returned $?"; return 1; }; }
+          for n in 1 2 3; do Xvfb :9$n -screen 0 1280x800x24 >/dev/null 2>&1 & done; sleep 2
+          for n in 1 2 3; do DISPLAY=:9$n openbox >/dev/null 2>&1 & done
+          for n in 1 3; do DISPLAY=:9$n picom --backend xrender --config /dev/null >/dev/null 2>&1 & done; sleep 1
+          pids=""; for t in "'' logictest logic.txt logic" "'' sheet sheet.png sheet" "'' heroes heroes.png heroes" ":93 studiotest studio studio"; do eval "go $t" & pids="$pids $!"; done
+          for p in $pids; do wait $p || bad=1; done; pids=""
+          for t in ":91 screentest blended blended" ":92 screentest cut cut"; do eval "go $t" & pids="$pids $!"; done       # with and without a compositor
+          for p in $pids; do wait $p || bad=1; done
+          cat shots/*.txt shots/*/*.txt; find settings -name errors.txt -exec cat {} +; exit $bad
+      - name: Install it, use it, kill it, remove it
+        run: |
+          export DISPLAY=:91 HOME="$PWD/home"; mkdir -p home; sh pack/cat-cursor/install.sh; app="$HOME/.local/bin/cat-cursor"; set="$HOME/.config/Cat Cursor/settings.json"
+          "$app" >/dev/null 2>&1 & p=$!; sleep 5; kill -0 $p; "$app"; test "$(pgrep -xc cat-cursor)" = 1
+          "$app" --toggle; sleep 1; grep '"enabled":false' "$set"; "$app" --toggle; sleep 1; grep '"enabled":true' "$set"
+          kill -9 $p; sleep 1; if pgrep -x cat-cursor; then exit 1; fi
+          "$app" --background >/dev/null 2>&1 & sleep 4; sh pack/cat-cursor/install.sh --remove; sleep 1; if pgrep -x cat-cursor; then exit 1; fi; test ! -e "$app"; find home -type f
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux
+          path: |
+            Cat-Cursor-Linux.tar.gz
+            shots
+
+  # A version tag such as v1.4.0 publishes a release, but only after every test above has passed on Windows and Linux.
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [windows, linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: windows, path: built }
+        with: { path: built }
       - name: Publish
         env: { GH_TOKEN: '${{ github.token }}', TAG: '${{ github.ref_name }}' }
         run: |
-          mkdir pack && cp "built/windows/out/Cat Cursor.exe" NOTICE.md pack/
+          mkdir pack && cp "built/windows/windows/out/Cat Cursor.exe" NOTICE.md pack/
           (cd pack && zip ../Cat-Cursor-Windows.zip *)
-          sha256sum Cat-Cursor-Windows.zip > Cat-Cursor-Windows.zip.sha256
-          gh release create "$TAG" Cat-Cursor-Windows.zip Cat-Cursor-Windows.zip.sha256 --verify-tag --title "Cat Cursor for Windows ${TAG#v}" --notes-file RELEASE_NOTES.md
+          cp built/linux/Cat-Cursor-Linux.tar.gz .
+          for f in Cat-Cursor-Windows.zip Cat-Cursor-Linux.tar.gz; do sha256sum $f > $f.sha256; done
+          gh release create "$TAG" Cat-Cursor-Windows.zip* Cat-Cursor-Linux.tar.gz* --verify-tag --title "Cat Cursor ${TAG#v} for Windows and Linux" --notes-file RELEASE_NOTES.md
