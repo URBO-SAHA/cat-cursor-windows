@@ -94,7 +94,7 @@ The Linux app has the same tabs:
 | Open an app | Waits with you |
 | Go away | Sits, then sleeps |
 
-Throw a ball of yarn and it plays with that too:
+There is also a ball of yarn. Drag it, throw it, or let the cat bump into it:
 
 ![A cat and its ball of yarn](docs/yarn.png)
 
