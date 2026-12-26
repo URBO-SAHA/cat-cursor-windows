@@ -8,20 +8,15 @@ Your mouse pointer, replaced by a little cat that runs after your mouse. Or a fo
 
 > This is a community version of [**Cat Cursor** by brocketdesign](https://github.com/brocketdesign/cat-cursor), who made the original Mac and Windows apps. It adds the six superheroes to Windows, and a Linux version. The idea comes from the "Cat cursor" concept by [**bitan paul (@bitan_builds)**](https://x.com/bitan_builds/status/2136065279038029899). See [Credits](#credits).
 
+**Contents:** [Install on Windows](#install-on-windows) · [Install on Linux](#install-on-linux) · [How to use it](#how-to-use-it) · [What it does](#what-it-does) · [Superheroes](#6-superheroes) · [Make your own](#make-your-own) · [Is it safe?](#is-it-safe) · [Build it](#build-it-yourself) · [Credits](#credits) · [License](#license)
+
 ## Install on Windows
 
 1. [Download the zip](../../releases/latest/download/Cat-Cursor-Windows.zip), right-click it and choose **Extract All**.
 2. Open **Cat Cursor.exe**.
 3. Windows shows a blue warning, because the app isn't signed (that needs a paid certificate). Click **More info > Run anyway**.
 
-The cat's icon now sits next to the clock. Click it to choose a character.
-
-| To do this | Do that |
-|---|---|
-| Turn the cat on or off | Press **Ctrl + Alt + Shift + C** |
-| Choose or change a character | Click the icon next to the clock |
-| Throw a ball of yarn, mute the sounds, quit | Right-click the icon |
-| Start it with Windows | **Cursor** tab > **Open when I sign in** |
+The cat's icon now sits next to the clock. Next: [how to use it](#how-to-use-it).
 
 **To remove it:** turn off **Open when I sign in**, quit from the icon, and delete the file. Your own characters are kept in `%APPDATA%\Cat Cursor`; delete that folder too if you don't want them.
 
@@ -34,7 +29,7 @@ The cat's icon now sits next to the clock. Click it to choose a character.
 ./install.sh
 ```
 
-Then open **Cat Cursor** from your applications menu. It installs for you alone, without administrator rights. The table above works here too, and **Open when I sign in** is in the same place.
+Then open **Cat Cursor** from your applications menu. It installs for you alone, without administrator rights. Next: [how to use it](#how-to-use-it).
 
 **It needs an X11 session.** Wayland doesn't let apps see where your mouse is, so there the cat can't follow it, and the app tells you so. To find out which one you have, run:
 
@@ -60,6 +55,29 @@ Your own characters stay in `~/.config/Cat Cursor`.
 
 ![The Linux app, with a hero running across the screen](docs/linux.png)
 
+## How to use it
+
+| To do this | Do that |
+|---|---|
+| Turn the cat on or off | Press **Ctrl + Alt + Shift + C** |
+| Choose or change a character | Click the cat's icon next to the clock (Windows) or in the panel (Linux), then pick one under **Styles** |
+| Throw a ball of yarn, mute the sounds, quit | Right-click the icon |
+| Change the size, see-through level or sounds | **Cursor** tab |
+| Keep your normal arrow | **Cursor** tab > turn off **Hide the normal arrow** |
+| Start it with your computer | **Cursor** tab > **Open when I sign in** |
+
+The **Style** tab changes how your character looks:
+
+![The Style tab on Windows](docs/windows-style.png)
+
+The **Cursor** tab changes how it behaves:
+
+![The Cursor tab on Windows](docs/windows-settings.png)
+
+The Linux app has the same tabs:
+
+![The Cursor tab on Linux](docs/linux-settings.png)
+
 ## What it does
 
 ![Every reaction](docs/reactions.png)
@@ -76,11 +94,17 @@ Your own characters stay in `~/.config/Cat Cursor`.
 | Open an app | Waits with you |
 | Go away | Sits, then sleeps |
 
+Throw a ball of yarn and it plays with that too:
+
+![A cat and its ball of yarn](docs/yarn.png)
+
 ## 6 superheroes
 
 ![The heroes running and tapping, drawn by the Windows app](docs/windows-heroes.png)
 
 Move fast or click to see their powers. They're at the end of the **Styles** row.
+
+![Each hero's power, on a real screen](docs/powers.png)
 
 | Hero | Power |
 |---|---|
@@ -100,6 +124,8 @@ Move fast or click to see their powers. They're at the end of the **Styles** row
 ![The customize window](docs/windows-customize.png)
 
 Change the colours, pattern, eyes, ears, tail and accessories. Add a cape, a hero suit or a power. Use any emoji or your own picture, or press **Surprise me**.
+
+![Using an emoji as your character](docs/windows-emoji.png)
 
 ## Is it safe?
 
@@ -162,4 +188,11 @@ $env:CATCURSOR_DIR = "$env:TEMP\cat-test"; & "out\Cat Cursor.exe" --logictest "$
 - **Urbo Saha** brought the superheroes, capes, suits and powers from the Mac app to Windows, and made the Linux version, with help from Claude Code.
 - The Linux app uses [Avalonia](https://github.com/AvaloniaUI/Avalonia), [SkiaSharp](https://github.com/mono/SkiaSharp) and [.NET](https://github.com/dotnet/runtime), all under the MIT license, with [Skia](https://skia.org) (BSD) and [HarfBuzz](https://github.com/harfbuzz/harfbuzz) (MIT) inside.
 
-The app is free and its source is open to read. For who owns what, see [NOTICE.md](NOTICE.md).
+## License
+
+The app is free.
+
+- **Urbo Saha's work** is under the [MIT License](LICENSE): the Linux app, the Windows port of the superheroes, the added tests, the build setup and these docs.
+- **brocketdesign's work** isn't covered by it: the original code, characters, drawings and sounds. The original project has no license, so ask [its author](https://github.com/brocketdesign/cat-cursor) before you reuse those parts.
+
+[NOTICE.md](NOTICE.md) has the details.
