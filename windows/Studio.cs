@@ -185,12 +185,12 @@ sealed class Studio : Window
     void Fill()
     {
         var s = model.Current;
-        string need = tab == 1 ? "cursor" : $"{s.IsBuiltin} {s.animal} {s.pattern == Pattern.solid} {s.Suited} {s.accessory == Accessory.none} {s.hero == Power.none}";
+        string need = tab == 1 ? "cursor" : $"{s.animal} {s.pattern == Pattern.solid} {s.Suited} {s.accessory == Accessory.none} {s.hero == Power.none}";
         if (need != form) { form = need; side.Children.Clear(); updates.Clear(); if (tab == 0) StyleForm(s); else CursorForm(); }
         filling = true; foreach (var u in updates) u(s); filling = false;
     }
     void Head(string t) => side.Children.Add(new TextBlock { Text = t, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 10, 0, 6) });
-    void Note(string t) => side.Children.Add(new TextBlock { Text = t, FontSize = 12, Foreground = Soft, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 6), LineHeight = 18 });
+    TextBlock Note(string t) { var n = new TextBlock { Text = t, FontSize = 12, Foreground = Soft, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 6), LineHeight = 18 }; side.Children.Add(n); return n; }
     void Row(string t, FrameworkElement e, double label = 92)
     {
         var d = new DockPanel { Margin = new Thickness(0, 0, 0, 8), MinHeight = 24 }; var l = new TextBlock { Text = t, VerticalAlignment = VerticalAlignment.Center, Width = label };
@@ -228,7 +228,7 @@ sealed class Studio : Window
     void StyleForm(Style s)
     {
         Words("Name", x => x.name, (x, v) => x.name = v);
-        if (s.IsBuiltin) Note("Change anything to start your own copy.");
+        var n = Note("Change anything to start your own copy."); updates.Add(x => n.Visibility = x.IsBuiltin ? Visibility.Visible : Visibility.Collapsed);
         Pick("Character", Skin.AnimalLabels, x => (int)x.animal, (x, i) => { var a = (Animal)i; if (x.word == Skin.Word(x.animal)) x.word = Skin.Word(a); if (a == Animal.fox) x.fluff = 2.4f; else if (x.animal == Animal.fox) x.fluff = 1; x.animal = a; });
         if (s.animal == Animal.picture)
         {

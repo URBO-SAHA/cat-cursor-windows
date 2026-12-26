@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Web.Script.Serialization;
-using Microsoft.Win32;
 
 static class Store
 {
@@ -75,10 +74,5 @@ sealed class Model
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }        // disk full or locked: try again at the next change
     }
 
-    const string Run = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    public bool AtLogin
-    {
-        get { using (var k = Registry.CurrentUser.OpenSubKey(Run)) return k?.GetValue("Cat Cursor") is string s && s.IndexOf(Program.Exe, StringComparison.OrdinalIgnoreCase) >= 0; }
-        set { using (var k = Registry.CurrentUser.CreateSubKey(Run)) if (value) k.SetValue("Cat Cursor", "\"" + Program.Exe + "\" --background"); else k.DeleteValue("Cat Cursor", false); }
-    }
+    public bool AtLogin { get => Login.On; set => Login.On = value; }
 }
