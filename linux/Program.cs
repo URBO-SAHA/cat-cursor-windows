@@ -96,7 +96,7 @@ static class Program
 /// Opens the app when you sign in, the way every Linux desktop does it.
 static class Login
 {
-    static string Entry => Path.Combine(Environment.GetEnvironmentVariable("CATCURSOR_DIR") ?? Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "autostart", "cat-cursor.desktop");
+    static string Entry => Path.Combine(Environment.GetEnvironmentVariable("CATCURSOR_DIR") ?? Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.Create), "autostart", "cat-cursor.desktop");
     public static bool On
     {
         get => File.Exists(Entry);
